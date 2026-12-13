@@ -1,8 +1,48 @@
+<div align="center">
+
 # Antigravity Custom Theme Skill
+
+### Live 60fps Glassmorphic Theme Engine & AI Agent Skill for Antigravity
 
 Turn any wallpaper, aesthetic mood, or color palette into a live, 60fps custom theme inside **Antigravity** — packaged as both a standalone cross-platform CDP theme engine and a drop-in **AI Agent Skill** (`SKILL.md`).
 
-> Give your AI agent an image + vibe ("cosmic violin gold on deep midnight", "cozy Kyoto matcha", "cyberpunk neon cyan"), and let it extract the palette, stage assets, compile the payload, and hot-reload your Antigravity UI cleanly without touching Electron app binaries.
+[![GitHub Stars](https://img.shields.io/github/stars/giakiet22102006/antigravity-custom-theme-skill?style=for-the-badge&logo=github&color=fbbf24)](https://github.com/giakiet22102006/antigravity-custom-theme-skill/stargazers)
+[![License: MIT](https://img.shields.io/badge/License-MIT-38bdf8?style=for-the-badge)](./LICENSE)
+[![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522_(Zero_Deps)-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](#prerequisites)
+[![Platform](https://img.shields.io/badge/OS-Win_%7C_macOS_%7C_Linux-6366f1?style=for-the-badge)](#2-install--run-the-daemon)
+
+[**Preset Showcase**](#preset-showcase) &nbsp;|&nbsp; [**Architecture**](#architecture) &nbsp;|&nbsp; [**Features**](#features) &nbsp;|&nbsp; [**Quick Start**](#quick-start) &nbsp;|&nbsp; [**Troubleshooting**](#troubleshooting-theme-disappeared-after-an-antigravity-update) &nbsp;|&nbsp; [**Agent Skill**](#use-as-an-antigravity-skill-skillmd)
+
+</div>
+
+---
+
+> Give your AI agent an image + vibe (*"cosmic violin gold on deep midnight"*, *"cozy Kyoto matcha"*, *"cyberpunk neon cyan"*), and let it extract the palette, stage assets, compile the payload, and hot-reload your Antigravity UI cleanly without touching Electron app binaries.
+
+## Preset Showcase
+
+<table>
+  <tr>
+    <td width="50%"><img src="./docs/screenshots/preset-wlop-cosmic.png" alt="WLOP Cosmic Preset Preview" /></td>
+    <td width="50%"><img src="./docs/screenshots/preset-midnight-obsidian.png" alt="Midnight Obsidian Preset Preview" /></td>
+  </tr>
+  <tr>
+    <td align="center"><b>WLOP Cosmic</b> — 2K Starlight Wallpaper + SVG Ornaments</td>
+    <td align="center"><b>Midnight Obsidian</b> — Zero-Image Pure CSS Gradient</td>
+  </tr>
+</table>
+
+<sub>Rendered directly from built-in <code>themes/themes.json</code> tokens &amp; <code>themes/assets/*</code>.</sub>
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Input["Wallpaper / Mood Prompt<br/>(SKILL.md + themes/themes.json)"] --> Build["scripts/build_payload.py<br/>Compile Palette + Assets"]
+    Build --> Payload["dist/theme_payload.js<br/>Self-Contained Runtime"]
+    Payload --> Daemon["daemon/theme_daemon.js<br/>Node 22 Native WebSocket CDP"]
+    Daemon --> Engine["engine/core.js (Injected)<br/>Pre-baked Canvas Glass · Split-Browser Hole · Settings Modal"]
+```
 
 ## Features
 
@@ -97,6 +137,8 @@ antigravity-custom-theme-skill/
 ├── SKILL.md                    # Agent skill definition & workflow
 ├── README.md
 ├── LICENSE                     # MIT
+├── docs/
+│   └── screenshots/            # Preset preview images
 ├── references/
 │   └── theme-schema.md         # themes.json schema & DOM notes
 ├── themes/
