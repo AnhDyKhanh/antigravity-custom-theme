@@ -2,9 +2,10 @@
 'use strict';
 
 /**
- * Non-destructive live CDP verifier for Antigravity Custom Theme.
+ * Non-destructive live CDP verifier for Antigravity Custom Theme v2.0.
  * Inspects injected DOM layers, Zero-Live-Blur compliance, composer pill contrast,
- * split-browser hole cutout state, and scroll/layout metrics on open Antigravity pages.
+ * split-browser hole cutout state, resilient sidebar trigger, Studio dialog readiness,
+ * Loopback Media API injection, and Ambient FX / Agent Companion telemetry.
  */
 
 const fs = require('fs');
@@ -114,6 +115,37 @@ const INSPECT_EXPR = `(() => {
     const shellBackdrop = shellEl ? (getComputedStyle(shellEl).backdropFilter || 'none') : 'none';
     const hasLiveBlurRule = /blur\\(/i.test(shellBackdrop) || liveBlurScrollers.length > 0;
     const prebakedGlassPresent = shellEl ? Boolean(shellEl.style.getPropertyValue('--agy-l-glass-bg')) : false;
+    const fxCanvas = document.getElementById('agy-fx-canvas');
+    const fxAurora = document.getElementById('agy-fx-aurora');
+    const compRoot = document.getElementById('agy-companion-root');
+    const initCfg = window.__AGY_INITIAL_CONFIG__ || {};
+    const ambientFxMode =
+        (fxCanvas && (fxCanvas.dataset.agyFxMode || fxCanvas.dataset.mode)) ||
+        (fxAurora ? 'aurora' : null) ||
+        localStorage.getItem('agy_ambient_fx_v4') ||
+        localStorage.getItem('agy_ambient_fx_v3') ||
+        localStorage.getItem('agy_ambientFx_v3') ||
+        initCfg.ambientFx ||
+        'off';
+    const companionEnabled = Boolean(
+        compRoot ||
+        localStorage.getItem('agy_companion_enabled_v4') === 'true' ||
+        localStorage.getItem('agy_companion_enabled_v3') === 'true' ||
+        localStorage.getItem('agy_companionEnabled_v3') === 'true'
+    );
+    const companionState = compRoot
+        ? (compRoot.dataset.agyState || compRoot.dataset.state || compRoot.dataset.mode || 'idle')
+        : (companionEnabled ? 'idle' : 'off');
+    const state = typeof window.__ANTIGRAVITY_GET_THEME_STATE__ === 'function'
+        ? (() => { try { return window.__ANTIGRAVITY_GET_THEME_STATE__(); } catch (_) { return null; } })()
+        : null;
+    const language = (state && state.language) || localStorage.getItem('agy_language_v4') || initCfg.language || 'en';
+    const companionPreset = (state && state.companionPreset) || localStorage.getItem('agy_companion_preset_v4') || initCfg.companionPreset || 'astro_cat';
+    const charBuilderReady = Boolean(
+        (state && state.companionChar && typeof state.companionChar === 'object') ||
+        document.getElementById('agy-custom-theme-modal-dialog') ||
+        typeof window.__ANTIGRAVITY_GET_THEME_STATE__ === 'function'
+    );
     return {
         url: location.href,
         viewport: { width: window.innerWidth, height: window.innerHeight },
@@ -129,8 +161,18 @@ const INSPECT_EXPR = `(() => {
         scrollerCount: scrollers.length,
         liveBlurScrollerCount: liveBlurScrollers.length,
         hasLiveBlurRule,
+        zeroLiveBlur: !hasLiveBlurRule,
+        settingsAnchorPresent: Boolean(document.querySelector('[data-testid="settings-button"]')),
         settingsTriggerPresent: Boolean(document.getElementById('agy-custom-theme-sidebar-btn')),
         composerPresent: Boolean(document.querySelector('.surface-composer')),
+        studioDialogReady: typeof window.__ANTIGRAVITY_OPEN_THEME_MODAL__ === 'function',
+        mediaApiReady: Boolean(window.__AGY_MEDIA_API__ && window.__AGY_MEDIA_API__.baseUrl),
+        ambientFxMode,
+        companionEnabled,
+        companionState,
+        language,
+        companionPreset,
+        charBuilderReady,
     };
 })()`;
 
@@ -170,6 +212,11 @@ async function main() {
     }
     if (themedPages.some((r) => r.hasLiveBlurRule)) {
         console.error('[verify-cdp] FAIL: Detected backdrop-filter blur rule in injected style.');
+        process.exit(1);
+    }
+    const missingTrigger = themedPages.filter((r) => r.settingsAnchorPresent && !r.settingsTriggerPresent);
+    if (missingTrigger.length > 0) {
+        console.error('[verify-cdp] FAIL: Sidebar [data-testid="settings-button"] rendered, but #agy-custom-theme-sidebar-btn is missing.');
         process.exit(1);
     }
     console.log(`[verify-cdp] PASS: ${themedPages.length}/${results.length} page(s) themed with zero live blur.`);

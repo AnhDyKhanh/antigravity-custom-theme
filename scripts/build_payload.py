@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-Compile themes/themes.json + engine/core.js into dist/theme_payload.js.
-Inlines local SVG and raster wallpaper assets (compressing >2560px rasters to WebP
-when Pillow is available) so the CDP runtime payload stays self-contained.
+Compile themes/themes.json + engine/{i18n,palette,char_builder,fx_ambient,companion,studio,core}.js
+into a single-IIFE dist/theme_payload.js.
+Inlines local SVG and raster wallpaper assets (compressing >2560px rasters and
+>256px avatars to WebP when Pillow is available) so the CDP runtime payload stays self-contained.
 """
 
 from __future__ import annotations
@@ -12,7 +13,6 @@ import base64
 import io
 import json
 import mimetypes
-import re
 import sys
 import time
 import urllib.parse
@@ -21,14 +21,23 @@ from pathlib import Path
 ASSET_KEYS = ("wallpaper", "sticker", "cornerSvg", "userAvatar", "agentAvatar")
 AVATAR_KEYS = {"userAvatar", "agentAvatar"}
 AVATAR_MAX_DIM = 256
-PLACEHOLDER = "/*__THEMES_PLACEHOLDER__*/{}"
 DEFAULT_MAX_DIM = 2560
 WEBP_QUALITY = 88
+
+MODULE_ORDER = (
+    "i18n.js",
+    "palette.js",
+    "char_builder.js",
+    "fx_ambient.js",
+    "companion.js",
+    "studio.js",
+    "core.js",
+)
 
 
 def encode_svg(svg_path: Path) -> str:
     svg_text = svg_path.read_text(encoding="utf-8")
-    return "data:image/svg+xml," + urllib.parse.quote(svg_text)
+    return "data:image/svg+xml," + urllib.parse.quote(svg_text, safe="")
 
 
 def encode_raster(img_path: Path, max_dim: int) -> str:
@@ -98,26 +107,151 @@ def resolve_asset_value(value: object, themes_dir: Path, max_dim: int) -> object
 
 
 def minify_js_safe(src: str) -> str:
-    """Zero-dependency safe whitespace/comment trimmer for engine/core.js."""
-    # Preserve the themes placeholder token while stripping standalone /* ... */ comments.
-    sentinel = "__AGY_KEEP_THEMES_PLACEHOLDER__"
-    work = src.replace(PLACEHOLDER, sentinel, 1)
-    work = re.sub(r"/\*[\s\S]*?\*/", "", work)
-    lines: list[str] = []
-    for raw_line in work.splitlines():
-        stripped = raw_line.strip()
-        if not stripped or stripped.startswith("//"):
+    """State-machine safe JS whitespace/comment trimmer matching scripts/build_payload.mjs."""
+    n = len(src)
+    out: list[str] = []
+    i = 0
+    state = "code"  # 'code' | 'single' | 'double' | 'template'
+    template_brace_stack: list[int] = []
+    at_line_start = True
+
+    while i < n:
+        ch = src[i]
+        nxt = src[i + 1] if i + 1 < n else ""
+
+        if state == "single":
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                out.append(src[i + 1])
+                i += 2
+                continue
+            if ch in ("'", "\n"):
+                state = "code"
+            if ch == "\n":
+                at_line_start = True
+            i += 1
             continue
-        lines.append(stripped)
-    return "\n".join(lines).replace(sentinel, PLACEHOLDER, 1)
+
+        if state == "double":
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                out.append(src[i + 1])
+                i += 2
+                continue
+            if ch in ('"', "\n"):
+                state = "code"
+            if ch == "\n":
+                at_line_start = True
+            i += 1
+            continue
+
+        if state == "template":
+            if ch == "\\" and i + 1 < n:
+                out.append(ch)
+                out.append(src[i + 1])
+                i += 2
+                continue
+            if ch == "`":
+                out.append(ch)
+                state = "code"
+                i += 1
+                continue
+            if ch == "$" and nxt == "{":
+                out.append("${")
+                template_brace_stack.append(0)
+                state = "code"
+                i += 2
+                continue
+            out.append(ch)
+            i += 1
+            continue
+
+        # state == 'code'
+        if ch == "'":
+            out.append(ch)
+            state = "single"
+            at_line_start = False
+            i += 1
+            continue
+        if ch == '"':
+            out.append(ch)
+            state = "double"
+            at_line_start = False
+            i += 1
+            continue
+        if ch == "`":
+            out.append(ch)
+            state = "template"
+            at_line_start = False
+            i += 1
+            continue
+
+        if template_brace_stack:
+            if ch == "{":
+                template_brace_stack[-1] += 1
+            elif ch == "}":
+                if template_brace_stack[-1] == 0:
+                    template_brace_stack.pop()
+                    out.append("}")
+                    state = "template"
+                    i += 1
+                    continue
+                template_brace_stack[-1] -= 1
+
+        if at_line_start and ch == "/" and nxt == "/":
+            i += 2
+            while i < n and src[i] != "\n":
+                i += 1
+            continue
+
+        if ch == "/" and nxt == "*":
+            prev_char = src[i - 1] if i > 0 else ""
+            if prev_char not in ("[", "\\"):
+                i += 2
+                saw_newline = False
+                while i < n and not (src[i] == "*" and (i + 1 < n and src[i + 1] == "/")):
+                    if src[i] == "\n":
+                        saw_newline = True
+                    i += 1
+                if i < n:
+                    i += 2
+                out.append("\n" if saw_newline else " ")
+                if saw_newline:
+                    at_line_start = True
+                continue
+
+        if ch == "\r":
+            i += 1
+            continue
+        if ch == "\n":
+            out.append("\n")
+            at_line_start = True
+            i += 1
+            continue
+        if at_line_start and ch in (" ", "\t"):
+            i += 1
+            continue
+
+        at_line_start = False
+        out.append(ch)
+        i += 1
+
+    cleaned: list[str] = []
+    for line in "".join(out).split("\n"):
+        if not line.strip():
+            continue
+        cleaned.append(line.rstrip(" \t"))
+    return "\n".join(cleaned)
 
 
-def build_payload(themes_path: Path, engine_path: Path, out_path: Path, max_dim: int, minify: bool = True) -> None:
+def build_payload(themes_path: Path, engine_dir: Path, out_path: Path, max_dim: int, minify: bool = True) -> None:
     t0 = time.perf_counter()
     if not themes_path.is_file():
         raise FileNotFoundError(f"themes.json not found: {themes_path}")
-    if not engine_path.is_file():
-        raise FileNotFoundError(f"core.js not found: {engine_path}")
+    if engine_dir.is_file():
+        engine_dir = engine_dir.parent
+    if not engine_dir.is_dir():
+        raise FileNotFoundError(f"engine directory not found: {engine_dir}")
 
     themes_raw = json.loads(themes_path.read_text(encoding="utf-8"))
     if not isinstance(themes_raw, dict) or not themes_raw:
@@ -135,28 +269,41 @@ def build_payload(themes_path: Path, engine_path: Path, out_path: Path, max_dim:
                 copied[key] = resolve_asset_value(copied[key], themes_dir, target_dim)
         resolved_themes[name] = copied
 
-    engine_src = engine_path.read_text(encoding="utf-8")
-    count = engine_src.count(PLACEHOLDER)
-    if count != 1:
-        raise ValueError(
-            f"Expected exactly 1 '{PLACEHOLDER}' placeholder in {engine_path}, found {count}."
-        )
+    raw_engine_bytes = 0
+    min_engine_bytes = 0
+    module_bodies: list[str] = []
 
-    raw_engine_kb = len(engine_src.encode("utf-8")) / 1024.0
-    if minify:
-        engine_src = minify_js_safe(engine_src)
-    min_engine_kb = len(engine_src.encode("utf-8")) / 1024.0
+    for mod_file in MODULE_ORDER:
+        mod_path = engine_dir / mod_file
+        if not mod_path.is_file():
+            raise FileNotFoundError(f"Engine module not found: {mod_path}")
+        raw_src = mod_path.read_text(encoding="utf-8")
+        raw_engine_bytes += len(raw_src.encode("utf-8"))
+        processed = minify_js_safe(raw_src) if minify else raw_src.replace("\r\n", "\n")
+        min_engine_bytes += len(processed.encode("utf-8"))
+        module_bodies.append(processed)
 
     themes_json = json.dumps(resolved_themes, ensure_ascii=False, separators=(",", ":"))
-    compiled = engine_src.replace(PLACEHOLDER, themes_json, 1)
+    compiled = "\n".join(
+        [
+            "(() => {",
+            f"const THEMES = {themes_json};",
+            "const AGY = { THEMES, mod: {} };",
+            *module_bodies,
+            "})();",
+            "",
+        ]
+    )
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(compiled, encoding="utf-8")
 
     elapsed_ms = (time.perf_counter() - t0) * 1000.0
     size_kb = out_path.stat().st_size / 1024.0
+    raw_engine_kb = raw_engine_bytes / 1024.0
+    min_engine_kb = min_engine_bytes / 1024.0
     print(
-        f"[build_payload] Built {out_path} ({size_kb:.1f} KB, engine {raw_engine_kb:.1f}->{min_engine_kb:.1f} KB) "
+        f"[build_payload.py] Built {out_path} ({size_kb:.1f} KB, engine {raw_engine_kb:.1f}->{min_engine_kb:.1f} KB, {len(MODULE_ORDER)} modules) "
         f"in {elapsed_ms:.0f} ms with {len(resolved_themes)} theme(s): "
         + ", ".join(resolved_themes.keys())
     )
@@ -164,15 +311,19 @@ def build_payload(themes_path: Path, engine_path: Path, out_path: Path, max_dim:
 
 def main() -> int:
     repo_root = Path(__file__).resolve().parent.parent
-    parser = argparse.ArgumentParser(description="Compile themes.json + engine/core.js -> dist/theme_payload.js")
+    parser = argparse.ArgumentParser(
+        description="Compile themes.json + engine/{i18n,palette,char_builder,fx_ambient,companion,studio,core}.js -> dist/theme_payload.js"
+    )
     parser.add_argument("--themes", type=Path, default=repo_root / "themes" / "themes.json")
-    parser.add_argument("--engine", type=Path, default=repo_root / "engine" / "core.js")
+    parser.add_argument("--engine-dir", type=Path, default=repo_root / "engine")
+    parser.add_argument("--engine", type=Path, default=None, help="Legacy alias for --engine-dir")
     parser.add_argument("--out", type=Path, default=repo_root / "dist" / "theme_payload.js")
     parser.add_argument("--max-dim", type=int, default=DEFAULT_MAX_DIM)
-    parser.add_argument("--no-minify", action="store_true", help="Keep original comments and indentation in core.js")
+    parser.add_argument("--no-minify", action="store_true", help="Keep original comments and indentation")
     args = parser.parse_args()
 
-    build_payload(args.themes, args.engine, args.out, args.max_dim, minify=not args.no_minify)
+    engine_dir = args.engine if args.engine is not None else args.engine_dir
+    build_payload(args.themes, engine_dir, args.out, args.max_dim, minify=not args.no_minify)
     return 0
 
 

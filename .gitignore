@@ -1,5 +1,6 @@
 # Build & runtime outputs
 dist/
+user_media/
 daemon.log
 daemon.pid
 theme_config.json

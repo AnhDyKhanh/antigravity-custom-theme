@@ -2,28 +2,488 @@
 'use strict';
 
 /**
- * Antigravity Custom Theme Daemon (Windows / macOS / Linux)
- * Connects to Antigravity CDP (DevToolsActivePort), injects dist/theme_payload.js,
- * persists user theme preferences in theme_config.json, and hot-reloads on rebuild.
+ * Antigravity Custom Theme Daemon v2.0 (Windows / macOS / Linux)
+ * - Connects to Antigravity CDP (DevToolsActivePort), injects dist/theme_payload.js,
+ *   persists user theme preferences in theme_config.json, and hot-reloads on rebuild.
+ * - Serves local user-uploaded media (mp4/webm/webp/gif/png/jpg) from <repo>/user_media/
+ *   and read-only Anime Chibi companion assets from <repo>/assets/ over a loopback-only
+ *   (127.0.0.1:0) tokenized HTTP Range server.
  */
 
+const crypto = require('crypto');
 const fs = require('fs');
 const http = require('http');
 const os = require('os');
 const path = require('path');
-
-if (typeof globalThis.WebSocket !== 'function') {
-    console.error('[theme-daemon] Node.js >= 22 with built-in WebSocket is required.');
-    process.exit(1);
-}
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const PID_FILE = path.join(ROOT_DIR, 'daemon.pid');
 const CONFIG_FILE = process.env.AGY_CONFIG_PATH || path.join(ROOT_DIR, 'theme_config.json');
 const DIST_DIR = path.join(ROOT_DIR, 'dist');
 const PAYLOAD_PATH = path.join(DIST_DIR, 'theme_payload.js');
+const MEDIA_DIR = path.join(ROOT_DIR, 'user_media');
+const ASSETS_DIR = path.join(ROOT_DIR, 'assets');
 const LOG_FILE = path.join(ROOT_DIR, 'daemon.log');
 const DEFAULT_CONFIG = {};
+
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024; // 50 MB hard cap
+const SAFE_FILENAME_RE = /^[a-zA-Z0-9._-]{1,120}$/;
+const SAFE_ASSET_SUBPATH_RE = /^companions\/[a-z0-9_-]{1,40}\/[a-z0-9_-]{1,40}\.(webp|png|gif)$/;
+const LOOPBACK_ORIGIN_RE = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i;
+
+const MEDIA_MIME_MAP = {
+    '.mp4': 'video/mp4',
+    '.webm': 'video/webm',
+    '.webp': 'image/webp',
+    '.gif': 'image/gif',
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+};
+
+function isValidMediaFilename(name) {
+    if (typeof name !== 'string' || !name) return false;
+    if (name.startsWith('.') || name.includes('..') || name.includes('/') || name.includes('\\')) {
+        return false;
+    }
+    return SAFE_FILENAME_RE.test(name);
+}
+
+function isAllowedMediaExt(name) {
+    const ext = path.extname(String(name || '')).toLowerCase();
+    return Boolean(ext && Object.prototype.hasOwnProperty.call(MEDIA_MIME_MAP, ext));
+}
+
+function tokenMatches(provided, expected) {
+    if (typeof provided !== 'string' || typeof expected !== 'string' || !provided || !expected) {
+        return false;
+    }
+    const a = Buffer.from(provided, 'utf8');
+    const b = Buffer.from(expected, 'utf8');
+    if (a.length !== b.length) return false;
+    return crypto.timingSafeEqual(a, b);
+}
+
+function applyCorsHeaders(req, res) {
+    const origin = req.headers.origin;
+    if (!origin) return true;
+    if (LOOPBACK_ORIGIN_RE.test(origin)) {
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        res.setHeader('Vary', 'Origin');
+        res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, POST, DELETE, OPTIONS');
+        res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Agy-Token');
+        res.setHeader('Access-Control-Max-Age', '600');
+        return true;
+    }
+    return false;
+}
+
+function sendJson(res, statusCode, payload) {
+    if (res.headersSent) return;
+    const body = JSON.stringify(payload);
+    res.writeHead(statusCode, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Content-Length': Buffer.byteLength(body),
+        'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'no-store',
+    });
+    res.end(body);
+}
+
+function hasRawTraversal(rawUrlPath) {
+    if (typeof rawUrlPath !== 'string') return true;
+    const lower = rawUrlPath.toLowerCase();
+    return (
+        lower.includes('..') ||
+        lower.includes('%2e') ||
+        lower.includes('%2f') ||
+        lower.includes('%5c') ||
+        lower.includes('\\') ||
+        lower.includes('\0') ||
+        lower.includes('%00')
+    );
+}
+
+function parseByteRange(rangeHeader, totalSize) {
+    if (typeof rangeHeader !== 'string' || !rangeHeader.startsWith('bytes=')) return null;
+    const spec = rangeHeader.slice(6).split(',')[0].trim();
+    const match = /^(\d*)-(\d*)$/.exec(spec);
+    if (!match) return { invalid: true };
+    const [, startStr, endStr] = match;
+    if (startStr === '' && endStr === '') return { invalid: true };
+
+    let start;
+    let end;
+    if (startStr === '') {
+        // Suffix byte range: bytes=-N
+        const suffix = parseInt(endStr, 10);
+        if (!Number.isFinite(suffix) || suffix <= 0) return { invalid: true };
+        start = Math.max(0, totalSize - suffix);
+        end = totalSize - 1;
+    } else {
+        start = parseInt(startStr, 10);
+        end = endStr === '' ? totalSize - 1 : parseInt(endStr, 10);
+    }
+
+    if (
+        !Number.isFinite(start) ||
+        !Number.isFinite(end) ||
+        start < 0 ||
+        end < start ||
+        start >= totalSize
+    ) {
+        return { invalid: true };
+    }
+    return { start, end: Math.min(end, totalSize - 1) };
+}
+
+/**
+ * Create the loopback-only tokenized HTTP media server (not yet listening).
+ * Supports GET/HEAD with HTTP 206 Range, POST /upload (<=50 MB), DELETE /media/<name>,
+ * and read-only GET/HEAD /assets/companions/<pack>/<pose>.(webp|png|gif).
+ */
+function createMediaServer(mediaDir = MEDIA_DIR, options = {}) {
+    const resolvedMediaDir = path.resolve(mediaDir);
+    const resolvedAssetsDir = path.resolve(options.assetsDir || ASSETS_DIR);
+    const token = options.token || crypto.randomBytes(24).toString('hex');
+    const maxUploadBytes = Number.isFinite(options.maxUploadBytes) ? options.maxUploadBytes : MAX_UPLOAD_BYTES;
+    const logger = typeof options.log === 'function' ? options.log : () => {};
+
+    const server = http.createServer((req, res) => {
+        const rawUrl = String(req.url || '/');
+        const qIdx = rawUrl.indexOf('?');
+        const rawPath = qIdx === -1 ? rawUrl : rawUrl.slice(0, qIdx);
+        const rawQuery = qIdx === -1 ? '' : rawUrl.slice(qIdx + 1);
+        const corsAllowed = applyCorsHeaders(req, res);
+
+        if (req.method === 'OPTIONS') {
+            res.writeHead(corsAllowed ? 204 : 403);
+            res.end();
+            return;
+        }
+
+        if (!corsAllowed) {
+            sendJson(res, 403, { ok: false, error: 'Origin not allowed' });
+            return;
+        }
+
+        if (hasRawTraversal(rawPath)) {
+            sendJson(res, 400, { ok: false, error: 'Invalid path' });
+            return;
+        }
+
+        const params = new URLSearchParams(rawQuery);
+        const providedToken = params.get('t') || String(req.headers['x-agy-token'] || '');
+        if (!providedToken) {
+            sendJson(res, 401, { ok: false, error: 'Missing authentication token' });
+            return;
+        }
+        if (!tokenMatches(providedToken, token)) {
+            sendJson(res, 403, { ok: false, error: 'Invalid authentication token' });
+            return;
+        }
+
+        // POST /upload?t=<token>&name=<safeName>
+        if (req.method === 'POST' && rawPath === '/upload') {
+            const rawName = params.get('name') || '';
+            if (hasRawTraversal(rawName) || !isValidMediaFilename(rawName)) {
+                sendJson(res, 400, { ok: false, error: 'Invalid filename' });
+                return;
+            }
+            if (!isAllowedMediaExt(rawName)) {
+                sendJson(res, 415, { ok: false, error: 'Unsupported media extension' });
+                return;
+            }
+
+            const targetPath = path.resolve(resolvedMediaDir, rawName);
+            if (!targetPath.startsWith(resolvedMediaDir + path.sep)) {
+                sendJson(res, 403, { ok: false, error: 'Forbidden path' });
+                return;
+            }
+
+            const declaredLen = parseInt(String(req.headers['content-length'] || ''), 10);
+            if (Number.isFinite(declaredLen) && declaredLen > maxUploadBytes) {
+                sendJson(res, 413, { ok: false, error: 'Payload too large' });
+                req.resume();
+                return;
+            }
+
+            try {
+                fs.mkdirSync(resolvedMediaDir, { recursive: true });
+            } catch (err) {
+                logger(`Failed creating user_media directory: ${err.message}`);
+                sendJson(res, 500, { ok: false, error: 'Storage initialization failed' });
+                return;
+            }
+
+            const tmpPath = path.join(
+                resolvedMediaDir,
+                `.upload_${Date.now()}_${crypto.randomBytes(6).toString('hex')}.tmp`
+            );
+            const writeStream = fs.createWriteStream(tmpPath);
+            let totalBytes = 0;
+            let aborted = false;
+
+            const cleanupTmp = () => {
+                try {
+                    if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+                } catch (_) {}
+            };
+
+            const failUpload = (status, error) => {
+                if (aborted) return;
+                aborted = true;
+                writeStream.destroy();
+                cleanupTmp();
+                sendJson(res, status, { ok: false, error });
+            };
+
+            req.on('data', (chunk) => {
+                if (aborted) return;
+                totalBytes += chunk.length;
+                if (totalBytes > maxUploadBytes) {
+                    failUpload(413, 'Payload too large');
+                    req.pause();
+                    return;
+                }
+                if (!writeStream.write(chunk)) {
+                    req.pause();
+                    writeStream.once('drain', () => {
+                        if (!aborted) req.resume();
+                    });
+                }
+            });
+
+            req.on('aborted', () => {
+                aborted = true;
+                writeStream.destroy();
+                cleanupTmp();
+            });
+
+            req.on('error', () => {
+                failUpload(400, 'Upload stream error');
+            });
+
+            req.on('end', () => {
+                if (aborted) return;
+                writeStream.end();
+            });
+
+            writeStream.on('error', (err) => {
+                logger(`Media write error: ${err.message}`);
+                failUpload(500, 'Failed to write media file');
+            });
+
+            writeStream.on('finish', () => {
+                if (aborted) {
+                    cleanupTmp();
+                    return;
+                }
+                if (totalBytes === 0) {
+                    cleanupTmp();
+                    sendJson(res, 400, { ok: false, error: 'Empty upload body' });
+                    return;
+                }
+                try {
+                    fs.renameSync(tmpPath, targetPath);
+                    sendJson(res, 200, {
+                        ok: true,
+                        filename: rawName,
+                        size: totalBytes,
+                        url: `/media/${encodeURIComponent(rawName)}`,
+                    });
+                } catch (err) {
+                    cleanupTmp();
+                    logger(`Media rename error: ${err.message}`);
+                    sendJson(res, 500, { ok: false, error: 'Failed to finalize upload' });
+                }
+            });
+            return;
+        }
+
+        // GET / HEAD / DELETE /media/<filename>
+        if (rawPath.startsWith('/media/')) {
+            const rawSegment = rawPath.slice('/media/'.length);
+            if (!rawSegment || rawSegment.includes('/')) {
+                sendJson(res, 400, { ok: false, error: 'Invalid media filename' });
+                return;
+            }
+            let filename;
+            try {
+                filename = decodeURIComponent(rawSegment);
+            } catch (_) {
+                sendJson(res, 400, { ok: false, error: 'Malformed media filename' });
+                return;
+            }
+            if (!isValidMediaFilename(filename)) {
+                sendJson(res, 400, { ok: false, error: 'Invalid media filename' });
+                return;
+            }
+            if (!isAllowedMediaExt(filename)) {
+                sendJson(res, 415, { ok: false, error: 'Unsupported media extension' });
+                return;
+            }
+
+            const filePath = path.resolve(resolvedMediaDir, filename);
+            if (!filePath.startsWith(resolvedMediaDir + path.sep)) {
+                sendJson(res, 403, { ok: false, error: 'Forbidden path' });
+                return;
+            }
+
+            if (req.method === 'DELETE') {
+                fs.unlink(filePath, (err) => {
+                    if (err) {
+                        if (err.code === 'ENOENT') {
+                            sendJson(res, 404, { ok: false, error: 'Media not found' });
+                        } else {
+                            sendJson(res, 500, { ok: false, error: 'Failed to delete media' });
+                        }
+                        return;
+                    }
+                    sendJson(res, 200, { ok: true, deleted: filename });
+                });
+                return;
+            }
+
+            if (req.method === 'GET' || req.method === 'HEAD') {
+                fs.stat(filePath, (err, stat) => {
+                    if (err || !stat.isFile()) {
+                        sendJson(res, 404, { ok: false, error: 'Media not found' });
+                        return;
+                    }
+
+                    const ext = path.extname(filename).toLowerCase();
+                    const contentType = MEDIA_MIME_MAP[ext] || 'application/octet-stream';
+                    const totalSize = stat.size;
+                    const rangeHeader = req.headers.range;
+
+                    if (rangeHeader) {
+                        const range = parseByteRange(rangeHeader, totalSize);
+                        if (range && range.invalid) {
+                            res.writeHead(416, {
+                                'Content-Range': `bytes */${totalSize}`,
+                                'Accept-Ranges': 'bytes',
+                                'X-Content-Type-Options': 'nosniff',
+                            });
+                            res.end();
+                            return;
+                        }
+                        if (range) {
+                            const chunkSize = range.end - range.start + 1;
+                            res.writeHead(206, {
+                                'Content-Type': contentType,
+                                'Content-Length': chunkSize,
+                                'Content-Range': `bytes ${range.start}-${range.end}/${totalSize}`,
+                                'Accept-Ranges': 'bytes',
+                                'Cache-Control': 'private, max-age=3600',
+                                'X-Content-Type-Options': 'nosniff',
+                            });
+                            if (req.method === 'HEAD') {
+                                res.end();
+                                return;
+                            }
+                            const stream = fs.createReadStream(filePath, {
+                                start: range.start,
+                                end: range.end,
+                            });
+                            stream.on('error', () => {
+                                if (!res.headersSent) res.writeHead(500);
+                                res.end();
+                            });
+                            stream.pipe(res);
+                            return;
+                        }
+                    }
+
+                    res.writeHead(200, {
+                        'Content-Type': contentType,
+                        'Content-Length': totalSize,
+                        'Accept-Ranges': 'bytes',
+                        'Cache-Control': 'private, max-age=3600',
+                        'X-Content-Type-Options': 'nosniff',
+                    });
+                    if (req.method === 'HEAD') {
+                        res.end();
+                        return;
+                    }
+                    const stream = fs.createReadStream(filePath);
+                    stream.on('error', () => {
+                        if (!res.headersSent) res.writeHead(500);
+                        res.end();
+                    });
+                    stream.pipe(res);
+                });
+                return;
+            }
+        }
+
+        // Read-only GET / HEAD /assets/<subpath> (Anime Chibi companion packs)
+        if (rawPath.startsWith('/assets/')) {
+            if (req.method !== 'GET' && req.method !== 'HEAD') {
+                res.setHeader('Allow', 'GET, HEAD');
+                sendJson(res, 405, { ok: false, error: 'Method not allowed' });
+                return;
+            }
+
+            const subpath = rawPath.slice('/assets/'.length);
+            if (!SAFE_ASSET_SUBPATH_RE.test(subpath)) {
+                sendJson(res, 400, { ok: false, error: 'Invalid asset path' });
+                return;
+            }
+
+            const filePath = path.resolve(resolvedAssetsDir, subpath);
+            if (!filePath.startsWith(resolvedAssetsDir + path.sep)) {
+                sendJson(res, 403, { ok: false, error: 'Forbidden path' });
+                return;
+            }
+
+            fs.stat(filePath, (err, stat) => {
+                if (err || !stat.isFile()) {
+                    sendJson(res, 404, { ok: false, error: 'Asset not found' });
+                    return;
+                }
+
+                const ext = path.extname(subpath).toLowerCase();
+                const contentType = MEDIA_MIME_MAP[ext] || 'application/octet-stream';
+                res.writeHead(200, {
+                    'Content-Type': contentType,
+                    'Content-Length': stat.size,
+                    'Cache-Control': 'private, max-age=86400',
+                    'X-Content-Type-Options': 'nosniff',
+                });
+                if (req.method === 'HEAD') {
+                    res.end();
+                    return;
+                }
+                const stream = fs.createReadStream(filePath);
+                stream.on('error', () => {
+                    if (!res.headersSent) res.writeHead(500);
+                    res.end();
+                });
+                stream.pipe(res);
+            });
+            return;
+        }
+
+        sendJson(res, 404, { ok: false, error: 'Not found' });
+    });
+
+    return { server, token, mediaDir: resolvedMediaDir, assetsDir: resolvedAssetsDir };
+}
+
+function startMediaServer(mediaDir = MEDIA_DIR, options = {}) {
+    return new Promise((resolve, reject) => {
+        const { server, token, mediaDir: resolvedDir, assetsDir: resolvedAssetsDir } = createMediaServer(mediaDir, options);
+        server.once('error', reject);
+        server.listen(0, '127.0.0.1', () => {
+            server.removeListener('error', reject);
+            const addr = server.address();
+            const port = addr && typeof addr === 'object' ? addr.port : 0;
+            const baseUrl = `http://127.0.0.1:${port}`;
+            resolve({ server, port, baseUrl, token, mediaDir: resolvedDir, assetsDir: resolvedAssetsDir });
+        });
+    });
+}
 
 function resolvePortFile() {
     if (process.env.AGY_PORT_FILE) {
@@ -124,11 +584,14 @@ function saveConfig(next) {
     }
 }
 
+let mediaServer = null;
+let mediaApiInfo = null;
 let missingPayloadLogged = false;
+
 function buildInjectedSource() {
     if (!fs.existsSync(PAYLOAD_PATH)) {
         if (!missingPayloadLogged) {
-            log(`Payload not built yet (${PAYLOAD_PATH}). Run: python scripts/build_payload.py`);
+            log(`Payload not built yet (${PAYLOAD_PATH}). Run: node scripts/build_payload.mjs`);
             missingPayloadLogged = true;
         }
         return null;
@@ -136,8 +599,11 @@ function buildInjectedSource() {
     missingPayloadLogged = false;
 
     const cfgJson = JSON.stringify(readConfig());
+    const mediaApiJson = JSON.stringify(
+        mediaApiInfo ? { baseUrl: mediaApiInfo.baseUrl, token: mediaApiInfo.token } : null
+    );
     const payloadCode = fs.readFileSync(PAYLOAD_PATH, 'utf8');
-    return `window.__AGY_INITIAL_CONFIG__ = ${cfgJson};\n${payloadCode}`;
+    return `window.__AGY_INITIAL_CONFIG__ = ${cfgJson};\nwindow.__AGY_MEDIA_API__ = ${mediaApiJson};\n${payloadCode}`;
 }
 
 function getPortInfo() {
@@ -302,50 +768,50 @@ async function scanPages() {
     isScanning = true;
     let nextDelay = SCAN_IDLE_MS;
     try {
-    const info = getPortInfo();
-    if (!info) return;
-    nextDelay = SCAN_ACTIVE_MS;
+        const info = getPortInfo();
+        if (!info) return;
+        nextDelay = SCAN_ACTIVE_MS;
 
-    if (lastPort !== null && lastPort !== info.port) {
-        for (const s of sessions.values()) {
-            try {
-                s.ws.close();
-            } catch (_) {}
+        if (lastPort !== null && lastPort !== info.port) {
+            for (const s of sessions.values()) {
+                try {
+                    s.ws.close();
+                } catch (_) {}
+            }
+            sessions.clear();
         }
-        sessions.clear();
-    }
-    lastPort = info.port;
+        lastPort = info.port;
 
-    let targets;
-    try {
-        targets = await fetchJson(`http://127.0.0.1:${info.port}/json`);
-    } catch (_) {
-        return;
-    }
-    if (!Array.isArray(targets)) return;
-
-    const pages = targets.filter((t) => {
-        if (!t || t.type !== 'page' || !t.webSocketDebuggerUrl) return false;
-        const url = String(t.url || '');
-        if (url.startsWith('devtools://') || url.startsWith('chrome-extension://')) return false;
-        return url.includes('127.0.0.1') || url.includes('workbench') || url.includes('launchpad');
-    });
-
-    const liveIds = new Set(pages.map((p) => p.id));
-    for (const [id, session] of sessions.entries()) {
-        if (!liveIds.has(id)) {
-            try {
-                session.ws.close();
-            } catch (_) {}
-            sessions.delete(id);
+        let targets;
+        try {
+            targets = await fetchJson(`http://127.0.0.1:${info.port}/json`);
+        } catch (_) {
+            return;
         }
-    }
+        if (!Array.isArray(targets)) return;
 
-    for (const page of pages) {
-        if (!sessions.has(page.id)) {
-            createSession(page);
+        const pages = targets.filter((t) => {
+            if (!t || t.type !== 'page' || !t.webSocketDebuggerUrl) return false;
+            const url = String(t.url || '');
+            if (url.startsWith('devtools://') || url.startsWith('chrome-extension://')) return false;
+            return url.includes('127.0.0.1') || url.includes('workbench') || url.includes('launchpad');
+        });
+
+        const liveIds = new Set(pages.map((p) => p.id));
+        for (const [id, session] of sessions.entries()) {
+            if (!liveIds.has(id)) {
+                try {
+                    session.ws.close();
+                } catch (_) {}
+                sessions.delete(id);
+            }
         }
-    }
+
+        for (const page of pages) {
+            if (!sessions.has(page.id)) {
+                createSession(page);
+            }
+        }
     } finally {
         isScanning = false;
         scheduleNextScan(nextDelay);
@@ -375,21 +841,59 @@ function watchPayload() {
 function shutdown(signal) {
     log(`Shutting down on ${signal}.`);
     if (scanTimer) clearTimeout(scanTimer);
+    if (reloadTimer) clearTimeout(reloadTimer);
     for (const s of sessions.values()) {
         try {
             s.ws.close();
         } catch (_) {}
     }
     sessions.clear();
+    if (mediaServer) {
+        try {
+            mediaServer.close();
+        } catch (_) {}
+        mediaServer = null;
+    }
     removePidLock();
     process.exit(0);
 }
 
-acquirePidLock();
-process.on('SIGINT', () => shutdown('SIGINT'));
-process.on('SIGTERM', () => shutdown('SIGTERM'));
-process.on('exit', removePidLock);
+async function startDaemon() {
+    if (typeof globalThis.WebSocket !== 'function') {
+        console.error('[theme-daemon] Node.js >= 22 with built-in WebSocket is required.');
+        process.exit(1);
+    }
 
-log(`Theme daemon started (PID ${process.pid}, platform=${process.platform}, portFile=${resolvePortFile()}).`);
-watchPayload();
-scanPages();
+    acquirePidLock();
+    process.on('SIGINT', () => shutdown('SIGINT'));
+    process.on('SIGTERM', () => shutdown('SIGTERM'));
+    process.on('exit', removePidLock);
+
+    try {
+        const started = await startMediaServer(MEDIA_DIR, { log });
+        mediaServer = started.server;
+        mediaApiInfo = { baseUrl: started.baseUrl, token: started.token };
+        log(`Loopback media server listening on ${started.baseUrl} (dir=${started.mediaDir}).`);
+    } catch (err) {
+        log(`Loopback media server failed to start (continuing without local video server): ${err.message}`);
+    }
+
+    log(`Theme daemon started (PID ${process.pid}, platform=${process.platform}, portFile=${resolvePortFile()}).`);
+    watchPayload();
+    scanPages();
+}
+
+module.exports = {
+    createMediaServer,
+    startMediaServer,
+    isValidMediaFilename,
+    isAllowedMediaExt,
+    ASSETS_DIR,
+    SAFE_ASSET_SUBPATH_RE,
+    MEDIA_MIME_MAP,
+    MAX_UPLOAD_BYTES,
+};
+
+if (require.main === module) {
+    startDaemon();
+}
