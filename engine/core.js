@@ -1492,6 +1492,10 @@
       cancelAnimationFrame(window.__AGY_SHELL_RAF__);
       window.__AGY_SHELL_RAF__ = 0;
     }
+    if (window.__AGY_SIDE_SETTLE_TIMER__) {
+      clearTimeout(window.__AGY_SIDE_SETTLE_TIMER__);
+      window.__AGY_SIDE_SETTLE_TIMER__ = 0;
+    }
     if (window.__AGY_MODAL_OBSERVER__) {
       try { window.__AGY_MODAL_OBSERVER__.disconnect(); } catch (e) {}
       window.__AGY_MODAL_OBSERVER__ = null;
@@ -1516,6 +1520,7 @@
     window.__AGY_LAST_GLASS__ = null;
     window.__AGY_HOLE_EL__ = null;
     window.__AGY_SIDE_EL__ = null;
+    window.__AGY_SIDE_WRAP_EL__ = null;
     window.__AGY_SIDEBAR_PANE_EL__ = null;
     [
       'antigravity-custom-theme-active',
@@ -1685,6 +1690,27 @@
     });
   }
 
+  // Resolve the overflow:hidden slide wrapper inside aux-pane-split whose width animates 0px <-> openWidth.
+  // Observing [data-side-panel-body] alone misses panel close because its inner width stays constant while clipped off-screen.
+  function getSideClipWrap(sideBody) {
+    if (!sideBody) return null;
+    const splitRoot = sideBody.closest('[data-testid="aux-pane-split"], [data-split-root="true"]');
+    if (!splitRoot) return null;
+    let cur = sideBody;
+    while (cur && cur.parentElement && cur.parentElement !== splitRoot) {
+      cur = cur.parentElement;
+    }
+    return cur && cur.parentElement === splitRoot ? cur : null;
+  }
+
+  function clearSideGlass(shell) {
+    delete shell.dataset.agySideGlass;
+    shell.style.removeProperty('--agy-side-l');
+    shell.style.removeProperty('--agy-side-t');
+    shell.style.removeProperty('--agy-side-r');
+    shell.style.removeProperty('--agy-side-b');
+  }
+
   function syncShellMetrics() {
     const shell = document.querySelector('.agy-shell');
     if (!shell) return;
@@ -1713,7 +1739,7 @@
         const clipVal = `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${l}px ${t}px, ${r}px ${t}px, ${r}px ${b}px, ${l}px ${b}px, ${l}px ${t}px)`;
         shell.style.setProperty('--agy-hole-clip', clipVal);
         shell.dataset.agyHoleActive = '1';
-        delete shell.dataset.agySideGlass;
+        clearSideGlass(shell);
         if (_AGY.mod.fx && typeof _AGY.mod.fx.syncHole === 'function') {
           try { _AGY.mod.fx.syncHole(clipVal); } catch (e) {}
         }
@@ -1729,28 +1755,58 @@
 
     const sideBody = shell.querySelector('[data-side-panel-body="true"]');
     if (sideBody) {
+      const sideClipWrap = getSideClipWrap(sideBody);
       if (window.__AGY_SHELL_RO__ && window.__AGY_SIDE_EL__ !== sideBody) {
         try { window.__AGY_SHELL_RO__.observe(sideBody); } catch (e) {}
         window.__AGY_SIDE_EL__ = sideBody;
       }
+      if (sideClipWrap && window.__AGY_SIDE_WRAP_EL__ !== sideClipWrap) {
+        if (window.__AGY_SHELL_RO__) {
+          try { window.__AGY_SHELL_RO__.observe(sideClipWrap); } catch (e) {}
+        }
+        if (window.__AGY_SCROLL_AC__) {
+          sideClipWrap.addEventListener('transitionend', (ev) => {
+            if (ev.target === sideClipWrap && (ev.propertyName === 'width' || ev.propertyName === 'visibility')) {
+              scheduleShellSync();
+            }
+          }, { signal: window.__AGY_SCROLL_AC__.signal });
+        }
+        window.__AGY_SIDE_WRAP_EL__ = sideClipWrap;
+      }
+      const sideOpenHost = sideBody.closest('[data-side-panel-open], [data-aux-pane-open]');
+      const sideHiddenByAttr = Boolean(
+        sideOpenHost &&
+        sideOpenHost.getAttribute('data-side-panel-open') === 'false' &&
+        sideOpenHost.getAttribute('data-aux-pane-open') === 'false'
+      );
+      const sideVisible = getComputedStyle(sideBody).visibility !== 'hidden';
+      const wrapRect = sideClipWrap ? sideClipWrap.getBoundingClientRect() : null;
       const sRect = sideBody.getBoundingClientRect();
       const hasContent = sideBody.children.length > 0;
-      if (hasContent && sRect.width > 24 && sRect.height > 24 && sRect.left < shellRect.right - 8 && sRect.right > shellRect.left + 8) {
-        const sl = Math.max(sw, Math.round(sRect.left - shellRect.left));
-        const stTop = Math.max(hdrBottom, Math.round(sRect.top - shellRect.top));
-        const sr = Math.min(Math.round(shellRect.width), Math.max(sl, Math.round(sRect.right - shellRect.left)));
-        const sb = Math.min(Math.round(shellRect.height), Math.max(stTop, Math.round(sRect.bottom - shellRect.top)));
-        if (sr - sl > 20 && sb - stTop > 20) {
-          shell.style.setProperty('--agy-side-l', sl + 'px');
-          shell.style.setProperty('--agy-side-t', stTop + 'px');
-          shell.style.setProperty('--agy-side-r', sr + 'px');
-          shell.style.setProperty('--agy-side-b', sb + 'px');
-          shell.dataset.agySideGlass = '1';
-          return;
+      const wrapOpen = wrapRect ? wrapRect.width > 24 : !sideHiddenByAttr;
+
+      if (hasContent && sideVisible && wrapOpen && sRect.width > 24 && sRect.height > 24) {
+        const visLeft = wrapRect ? Math.max(sRect.left, wrapRect.left) : sRect.left;
+        const visRight = wrapRect ? Math.min(sRect.right, wrapRect.right) : sRect.right;
+        const visTop = wrapRect ? Math.max(sRect.top, wrapRect.top) : sRect.top;
+        const visBottom = wrapRect ? Math.min(sRect.bottom, wrapRect.bottom) : sRect.bottom;
+        if (visLeft < shellRect.right - 8 && visRight > shellRect.left + 8) {
+          const sl = Math.max(sw, Math.round(visLeft - shellRect.left));
+          const stTop = Math.max(hdrBottom, Math.round(visTop - shellRect.top));
+          const sr = Math.min(Math.round(shellRect.width), Math.max(sl, Math.round(visRight - shellRect.left)));
+          const sb = Math.min(Math.round(shellRect.height), Math.max(stTop, Math.round(visBottom - shellRect.top)));
+          if (sr - sl > 20 && sb - stTop > 20) {
+            shell.style.setProperty('--agy-side-l', sl + 'px');
+            shell.style.setProperty('--agy-side-t', stTop + 'px');
+            shell.style.setProperty('--agy-side-r', sr + 'px');
+            shell.style.setProperty('--agy-side-b', sb + 'px');
+            shell.dataset.agySideGlass = '1';
+            return;
+          }
         }
       }
     }
-    delete shell.dataset.agySideGlass;
+    clearSideGlass(shell);
   }
 
   function hookShellMetrics(forceSync = false) {
@@ -1791,7 +1847,8 @@
       ? shell.querySelector('[data-browser-hole]:not([data-browser-hole="false"])')
       : null;
     const sideBody = shell.querySelector('[data-side-panel-body="true"]');
-    if (holeEl !== window.__AGY_HOLE_EL__ || sideBody !== window.__AGY_SIDE_EL__) {
+    const sideClipWrap = getSideClipWrap(sideBody);
+    if (holeEl !== window.__AGY_HOLE_EL__ || sideBody !== window.__AGY_SIDE_EL__ || sideClipWrap !== window.__AGY_SIDE_WRAP_EL__) {
       needsSync = true;
     }
     if (needsSync) syncShellMetrics();
@@ -1830,13 +1887,18 @@
 
   function onDomMutation(mutations) {
     let attrChanged = false;
+    let sideToggleChanged = false;
     let relevantChildChange = false;
     const sidebarBtnExists = Boolean(document.getElementById('agy-custom-theme-sidebar-btn'));
     for (let i = 0; i < mutations.length; i++) {
       const m = mutations[i];
       if (m.type === 'attributes') {
         attrChanged = true;
-        break;
+        if (m.attributeName === 'data-side-panel-open' || m.attributeName === 'data-aux-pane-open') {
+          sideToggleChanged = true;
+          break;
+        }
+        continue;
       }
       if (m.type === 'childList') {
         const t = m.target;
@@ -1848,6 +1910,13 @@
     }
     if (attrChanged) {
       scheduleShellSync();
+      if (sideToggleChanged) {
+        if (window.__AGY_SIDE_SETTLE_TIMER__) clearTimeout(window.__AGY_SIDE_SETTLE_TIMER__);
+        window.__AGY_SIDE_SETTLE_TIMER__ = setTimeout(() => {
+          window.__AGY_SIDE_SETTLE_TIMER__ = 0;
+          scheduleShellSync();
+        }, 560);
+      }
     } else if (relevantChildChange || !sidebarBtnExists) {
       scheduleTick();
     }
@@ -1900,6 +1969,10 @@
     if (window.__AGY_SHELL_RAF__) {
       cancelAnimationFrame(window.__AGY_SHELL_RAF__);
       window.__AGY_SHELL_RAF__ = 0;
+    }
+    if (window.__AGY_SIDE_SETTLE_TIMER__) {
+      clearTimeout(window.__AGY_SIDE_SETTLE_TIMER__);
+      window.__AGY_SIDE_SETTLE_TIMER__ = 0;
     }
     if (window.__AGY_SHELL_RO__) {
       try { window.__AGY_SHELL_RO__.disconnect(); } catch (e) {}
@@ -1954,6 +2027,7 @@
 
     window.__AGY_HOLE_EL__ = null;
     window.__AGY_SIDE_EL__ = null;
+    window.__AGY_SIDE_WRAP_EL__ = null;
     window.__AGY_SIDEBAR_PANE_EL__ = null;
     applyTheme();
     if (window.__AGY_MODAL_OBSERVER__) {
@@ -1965,7 +2039,7 @@
         childList: true,
         subtree: true,
         attributes: true,
-        attributeFilter: ['data-has-browser-hole', 'data-browser-hole']
+        attributeFilter: ['data-has-browser-hole', 'data-browser-hole', 'data-side-panel-open', 'data-aux-pane-open']
       });
     }
     tick(true);
