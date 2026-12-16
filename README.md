@@ -6,7 +6,7 @@
 
 Turn any wallpaper, video loop, aesthetic mood, or color palette into a live, 60fps custom theme inside **Antigravity** — packaged as a pure **Node.js >= 22** cross-platform CDP theme suite and a drop-in **AI Agent Skill** (`SKILL.md`).
 
-[![GitHub Stars](https://img.shields.io/github/stars/giakiet22102006/antigravity-custom-theme-skill?style=for-the-badge&logo=github&color=fbbf24)](https://github.com/giakiet22102006/antigravity-custom-theme-skill/stargazers)
+[![GitHub Stars](https://img.shields.io/github/stars/giakietdev/antigravity-custom-theme-skill?style=for-the-badge&logo=github&color=fbbf24)](https://github.com/giakietdev/antigravity-custom-theme-skill/stargazers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-38bdf8?style=for-the-badge)](./LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522_(Zero_Deps)-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](#prerequisites)
 [![Platform](https://img.shields.io/badge/OS-Win_%7C_macOS_%7C_Linux-6366f1?style=for-the-badge)](#2-install--run-the-daemon)
