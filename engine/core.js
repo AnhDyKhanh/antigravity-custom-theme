@@ -522,6 +522,7 @@
     const modalBg = glass(mainTheme.modalBg || 'rgba(14, 12, 12, 0.96)');
     const inputCardBg = glass(mainTheme.inputGlassBg || 'rgba(20, 15, 13, 0.52)');
     const innerBubbleBorder = mainTheme.innerBorder || '1px solid rgba(255, 255, 255, 0.06)';
+    const cardInnerBorderColor = String(mainTheme.innerBorder || '').replace(/^\s*\S+\s+\S+\s+/, '') || 'rgba(255, 255, 255, 0.07)';
 
     const isLight = Boolean(mainTheme.isLight);
     const uiInk = mainTheme.uiTextColor || (isLight ? '#0f172a' : 'rgba(248, 250, 252, 0.96)');
@@ -848,16 +849,14 @@
       .surface-composer {
         background: ${mainTheme.frameBg} !important;
         border-radius: 16px !important;
-        padding: 1.5px !important;
         box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5), 0 0 14px ${mainTheme.glow} !important;
-        position: relative !important;
       }
 
       .surface-composer-card {
         background: ${inputCardBg} !important;
         backdrop-filter: none !important;
-        border-radius: 14.5px !important;
-        border: ${mainTheme.innerBorder || '1px solid rgba(255, 255, 255, 0.07)'} !important;
+        border-radius: 15px !important;
+        box-shadow: inset 0 0 0 1px ${cardInnerBorderColor} !important;
       }
 
       .surface-composer [data-testid="project-selector-trigger"],
@@ -867,20 +866,9 @@
       .surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] [role="button"] {
         background: ${pillBg} !important;
         color: ${pillText} !important;
-        border: 1px solid ${pillBorder} !important;
         border-radius: 9999px !important;
-        font-weight: 500 !important;
-        box-shadow: 0 1px 6px rgba(0, 0, 0, 0.25) !important;
-        margin: 1px 2px !important;
-        transition: background-color 0.15s ease, border-color 0.15s ease !important;
-      }
-      .surface-composer [data-testid="branch-pill-trigger"],
-      .surface-composer [aria-label="Select Environment"],
-      .surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] button:not([data-testid="project-selector-trigger"]),
-      .surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] [role="button"]:not([data-testid="project-selector-trigger"]) {
-        padding-left: 8px !important;
-        padding-right: 7px !important;
-        gap: 4px !important;
+        box-shadow: inset 0 0 0 1px ${pillBorder}, 0 1px 6px rgba(0, 0, 0, 0.25) !important;
+        transition: background-color 0.15s ease, box-shadow 0.15s ease !important;
       }
       .surface-composer [data-testid="project-selector-trigger"]:hover,
       .surface-composer [data-testid="branch-pill-trigger"]:hover,
@@ -888,7 +876,7 @@
       .surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] button:hover,
       .surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] [role="button"]:hover {
         background: ${pillHoverBg} !important;
-        border-color: ${mainTheme.borderColor} !important;
+        box-shadow: inset 0 0 0 1px ${mainTheme.borderColor}, 0 1px 6px rgba(0, 0, 0, 0.25) !important;
         color: ${pillText} !important;
       }
       .surface-composer [data-testid="project-selector-trigger"] *,
@@ -902,7 +890,6 @@
         background: ${pillBg} !important;
         color: ${pillText} !important;
         border-radius: 9999px !important;
-        padding: 2px 8px !important;
       }
 
       .settings-modal-container {
