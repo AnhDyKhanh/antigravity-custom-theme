@@ -35,7 +35,7 @@ Blur là blur "nướng sẵn" trên canvas cho vùng header/sidebar, không dù
 - Tên file media phải khớp allowlist ký tự + đuôi file; chặn path traversal và symlink trỏ ra ngoài `user_media/`.
 - Upload giới hạn 50 MB, ghi file tạm rồi rename.
 - Cấu hình từ trang (`agySaveThemeConfig`) chỉ được ghi các khóa hợp lệ (`themeName`, `dimming`, `wpEnabled`, `customWp`, `glassBlur`, `glassOpacity`, `customPalette`, `customVideo`, `autoPalette`), tối đa 10 MB.
-- Daemon kết nối CDP qua `DevToolsActivePort`, chỉ inject vào page target của Antigravity, tự inject lại khi điều hướng hoặc payload thay đổi.
+- Daemon kết nối CDP qua `DevToolsActivePort`, chỉ inject vào page target của Antigravity, tự inject lại khi điều hướng hoặc payload thay đổi. Khi Antigravity chưa mở, daemon theo dõi thư mục chứa `DevToolsActivePort` bằng `fs.watch` để inject ngay khi app mở, kèm quét dự phòng 30 giây; khi app đang mở, quét 2 giây để bắt cửa sổ mới.
 - Không gọi mạng ra ngoài; mọi kết nối đều loopback.
 
 Lưu ý: cờ `--remote-debugging-port=0` trên shortcut Antigravity mở CDP cho mọi tiến trình local của cùng user. Đây là cơ chế bắt buộc của cách inject này; gỡ cài đặt không tự xóa cờ đó.

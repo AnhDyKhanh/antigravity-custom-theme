@@ -456,9 +456,9 @@ function startMediaServer(mediaDir = MEDIA_DIR, options = {}) {
     });
 }
 
-function resolvePortFile() {
+function resolvePortFileCandidates() {
     if (process.env.AGY_PORT_FILE) {
-        return process.env.AGY_PORT_FILE;
+        return [process.env.AGY_PORT_FILE];
     }
 
     const home = os.homedir();
@@ -483,6 +483,11 @@ function resolvePortFile() {
         ];
     }
 
+    return candidates;
+}
+
+function resolvePortFile() {
+    const candidates = resolvePortFileCandidates();
     return candidates.find((p) => fs.existsSync(p)) || candidates[0];
 }
 
@@ -750,16 +755,33 @@ function createSession(target) {
 
 let isScanning = false;
 let scanTimer = null;
+let pendingScan = false;
+let portWatchTimer = null;
+const portWatchers = [];
 const SCAN_ACTIVE_MS = 2000;
-const SCAN_IDLE_MS = 4000;
+// Idle fallback only: fs.watch on the DevToolsActivePort directory wakes the
+// daemon as soon as antig opens, so the periodic scan can stay slow.
+const SCAN_IDLE_MS = 30000;
 
 function scheduleNextScan(delayMs) {
     if (scanTimer) clearTimeout(scanTimer);
     scanTimer = setTimeout(scanPages, delayMs);
 }
 
+function triggerScan() {
+    if (isScanning) {
+        pendingScan = true;
+        return;
+    }
+    if (scanTimer) clearTimeout(scanTimer);
+    scanPages();
+}
+
 async function scanPages() {
-    if (isScanning) return;
+    if (isScanning) {
+        pendingScan = true;
+        return;
+    }
     isScanning = true;
     let nextDelay = SCAN_IDLE_MS;
     try {
@@ -809,8 +831,47 @@ async function scanPages() {
         }
     } finally {
         isScanning = false;
-        scheduleNextScan(nextDelay);
+        if (pendingScan) {
+            pendingScan = false;
+            scanPages();
+        } else {
+            scheduleNextScan(nextDelay);
+        }
     }
+}
+
+function watchPortFiles() {
+    const watchedDirs = new Set();
+    for (const portFile of resolvePortFileCandidates()) {
+        // Watch the port file's directory, plus its parent so a directory
+        // created on antig's first launch is picked up too.
+        for (const dir of [path.dirname(portFile), path.dirname(path.dirname(portFile))]) {
+            if (watchedDirs.has(dir) || !fs.existsSync(dir)) continue;
+            watchedDirs.add(dir);
+            try {
+                const watcher = fs.watch(dir, (_eventType, filename) => {
+                    const name = filename ? String(filename) : '';
+                    if (name && name !== 'DevToolsActivePort' && !/antigravity/i.test(name)) return;
+                    clearTimeout(portWatchTimer);
+                    portWatchTimer = setTimeout(() => {
+                        watchPortFilesRefresh();
+                        triggerScan();
+                    }, 250);
+                });
+                watcher.on('error', (err) => log(`fs.watch port dir skipped (${dir}): ${err.message}`));
+                portWatchers.push(watcher);
+            } catch (err) {
+                log(`fs.watch port dir skipped (${dir}): ${err.message}`);
+            }
+        }
+    }
+}
+
+function watchPortFilesRefresh() {
+    for (const watcher of portWatchers.splice(0)) {
+        try { watcher.close(); } catch (_) {}
+    }
+    watchPortFiles();
 }
 
 function watchPayload() {
@@ -837,6 +898,10 @@ function shutdown(signal) {
     log(`Shutting down on ${signal}.`);
     if (scanTimer) clearTimeout(scanTimer);
     if (reloadTimer) clearTimeout(reloadTimer);
+    if (portWatchTimer) clearTimeout(portWatchTimer);
+    for (const watcher of portWatchers.splice(0)) {
+        try { watcher.close(); } catch (_) {}
+    }
     for (const s of sessions.values()) {
         try {
             s.ws.close();
@@ -875,6 +940,7 @@ async function startDaemon() {
 
     log(`Theme daemon started (PID ${process.pid}, platform=${process.platform}, portFile=${resolvePortFile()}).`);
     watchPayload();
+    watchPortFiles();
     scanPages();
 }
 
