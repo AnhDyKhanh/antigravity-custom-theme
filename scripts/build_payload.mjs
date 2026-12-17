@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Pure Node.js (>= 22, zero dependencies) multi-module bundler for Antigravity Custom Theme v2.0.
- * Compiles themes/themes.json + engine/{i18n,palette,char_builder,fx_ambient,companion,studio,core}.js -> dist/theme_payload.js.
+ * Pure Node.js (>= 22, zero dependencies) bundler for Antigravity Custom Theme (slim).
+ * Compiles themes/themes.json + engine/{palette,studio,core}.js -> dist/theme_payload.js.
  */
 
 import fs from 'node:fs';
@@ -13,13 +13,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '..');
 
-const ASSET_KEYS = ['wallpaper', 'sticker', 'cornerSvg', 'userAvatar', 'agentAvatar'];
+const ASSET_KEYS = ['wallpaper'];
 const MODULE_ORDER = [
-    'i18n.js',
     'palette.js',
-    'char_builder.js',
-    'fx_ambient.js',
-    'companion.js',
     'studio.js',
     'core.js',
 ];

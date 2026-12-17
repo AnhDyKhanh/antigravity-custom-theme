@@ -9,7 +9,6 @@ $RepoRoot = Split-Path -Parent $ScriptDir
 $DaemonJs = Join-Path $RepoRoot 'daemon\theme_daemon.js'
 $PayloadJs = Join-Path $RepoRoot 'dist\theme_payload.js'
 $BuildMjs = Join-Path $RepoRoot 'scripts\build_payload.mjs'
-$BuildPy = Join-Path $RepoRoot 'scripts\build_payload.py'
 $PidFile = Join-Path $RepoRoot 'daemon.pid'
 $VbsPath = Join-Path $RepoRoot 'silent-start.vbs'
 
@@ -24,25 +23,10 @@ if ($NodeMajor -lt 22) {
 }
 
 if (-not (Test-Path $PayloadJs)) {
-    if (Test-Path $BuildMjs) {
-        Write-Host "[install-win] Building dist/theme_payload.js via Node.js (build_payload.mjs)..."
-        & $NodeExe $BuildMjs
-        if ($LASTEXITCODE -ne 0) {
-            Write-Error "build_payload.mjs failed with exit code $LASTEXITCODE."
-        }
-    } else {
-        $PyCmd = Get-Command python -ErrorAction SilentlyContinue
-        if (-not $PyCmd) {
-            $PyCmd = Get-Command python3 -ErrorAction SilentlyContinue
-        }
-        if (-not $PyCmd) {
-            Write-Error "dist/theme_payload.js is missing and neither build_payload.mjs nor Python was found to build it."
-        }
-        Write-Host "[install-win] Building dist/theme_payload.js via Python (build_payload.py)..."
-        & $PyCmd.Source $BuildPy
-        if ($LASTEXITCODE -ne 0) {
-            Write-Error "build_payload.py failed with exit code $LASTEXITCODE."
-        }
+    Write-Host "[install-win] Building dist/theme_payload.js via Node.js (build_payload.mjs)..."
+    & $NodeExe $BuildMjs
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error "build_payload.mjs failed with exit code $LASTEXITCODE."
     }
 }
 
@@ -51,7 +35,8 @@ if (Test-Path $PidFile) {
     $OldPid = 0
     if ([int]::TryParse(($OldPidText -as [string]), [ref]$OldPid) -and $OldPid -gt 0) {
         $ExistingProc = Get-Process -Id $OldPid -ErrorAction SilentlyContinue
-        if ($ExistingProc -and $ExistingProc.ProcessName -eq 'node') {
+        $ExistingCmd = (Get-CimInstance Win32_Process -Filter "ProcessId=$OldPid" -ErrorAction SilentlyContinue).CommandLine
+        if ($ExistingProc -and $ExistingProc.ProcessName -eq 'node' -and $ExistingCmd -like '*theme_daemon.js*') {
             Write-Host "[install-win] Stopping existing daemon (PID $OldPid)..."
             Stop-Process -Id $OldPid -Force -ErrorAction SilentlyContinue
             Start-Sleep -Milliseconds 350

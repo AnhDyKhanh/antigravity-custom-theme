@@ -1,112 +1,74 @@
-<div align="center">
+# Antigravity Custom Theme (slim)
 
-# Antigravity Custom Theme Skill v2.0
+Đổi ảnh/video nền và màu giao diện cho **Antigravity App (Agent Manager)** trên Windows — bản rút gọn của [giakietdev/antigravity-custom-theme-skill](https://github.com/giakietdev/antigravity-custom-theme-skill) (MIT).
 
-**Zero-dependency 60fps glassmorphic theme engine, opt-in Motion FX, Anime Chibi companions & AI Agent Skill for Antigravity.**
+Giữ lại đúng phần cần dùng:
 
-[![GitHub Stars](https://img.shields.io/github/stars/giakietdev/antigravity-custom-theme-skill?style=for-the-badge&logo=github&color=fbbf24)](https://github.com/giakietdev/antigravity-custom-theme-skill/stargazers)
-[![License: MIT](https://img.shields.io/badge/License-MIT-38bdf8?style=for-the-badge)](./LICENSE)
-[![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522_(Zero_Deps)-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](#quick-start)
-[![Platform](https://img.shields.io/badge/OS-Win_%7C_macOS_%7C_Linux-6366f1?style=for-the-badge)](#quick-start)
+- Ảnh hoặc video (`.mp4`/`.webm`) làm hình nền.
+- Slider độ tối nền, độ mờ kính (blur) và độ đậm panel (glass).
+- Tự lấy màu chủ đạo từ ảnh nền (auto palette).
+- 2 preset dự phòng: **Midnight Obsidian** (tối) và **Porcelain Daylight** (sáng), không kèm ảnh nặng.
+- Panel tiếng Việt mở bằng `Ctrl+Alt+T`, nút "Đổi giao diện" ở sidebar, hoặc trong Settings → Appearance.
+- Bật/tắt hình nền và khôi phục mặc định ngay trong panel.
 
-[**Showcase**](#preset-showcase) · [**Architecture**](#architecture) · [**Highlights**](#key-highlights) · [**Quick Start**](#quick-start) · [**Doctor & Skill**](#doctor-cli--agent-skill) · [**Full Docs**](./docs/FEATURES.md)
+Đã cắt bỏ so với bản gốc: companion/nhân vật, hiệu ứng hạt/aurora, avatar, font chữ, theme pack, hầu hết preset và Studio 3 tab.
 
-</div>
+## Cách hoạt động
 
----
-
-## Preset Showcase
-
-5 built-in Dark & Light presets ready out of the box (`themes/themes.json`):
-
-| Preset | Mode | Style |
-| :--- | :---: | :--- |
-| **WLOP Cosmic** | Dark | 2K Starlight Wallpaper + Custom SVG Ornaments |
-| **Midnight Obsidian** | Dark | Zero-Image Pure CSS Deep Slate/Violet Gradient |
-| **Porcelain Daylight** | Light | Crisp Alabaster & Sky Frosted Glass (`isLight: true`) |
-| **Tokyo Neon** | Dark | Cyberpunk Deep Indigo with Cyan & Magenta Filigree |
-| **Matcha Zen** | Light | Warm Paper & Kyoto Sage Low-Glare Reading Glass (`isLight: true`) |
-
-<table>
-  <tr>
-    <td width="50%"><img src="./docs/screenshots/preset-wlop-cosmic.png" alt="WLOP Cosmic Preset Preview" /></td>
-    <td width="50%"><img src="./docs/screenshots/preset-midnight-obsidian.png" alt="Midnight Obsidian Preset Preview" /></td>
-  </tr>
-  <tr>
-    <td align="center"><b>WLOP Cosmic</b> — 2K Wallpaper + SVG Ornaments</td>
-    <td align="center"><b>Midnight Obsidian</b> — Zero-Image CSS Gradient</td>
-  </tr>
-</table>
-
-### Anime Chibi Companions *(Opt-In)*
-
-3 illustrated 4-pose companions (`idle`, `working`, `done`, `sleeping`) plus a Cel-Shaded SVG Character Builder:
-
-<table>
-  <tr>
-    <td width="33%" align="center"><img src="./assets/companions/lumina_chibi/idle.webp" width="120" alt="Lumina — Starlight Mage Chibi" /></td>
-    <td width="33%" align="center"><img src="./assets/companions/kitsune_miko/idle.webp" width="120" alt="Sakura Kitsune — Shrine Fox Chibi" /></td>
-    <td width="33%" align="center"><img src="./assets/companions/astral_neko/idle.webp" width="120" alt="Kuro-Neko — Cyber Cat Chibi" /></td>
-  </tr>
-  <tr>
-    <td align="center"><b>Lumina</b> (<code>lumina_chibi</code>)</td>
-    <td align="center"><b>Sakura Kitsune</b> (<code>kitsune_miko</code>)</td>
-    <td align="center"><b>Kuro-Neko</b> (<code>astral_neko</code>)</td>
-  </tr>
-</table>
-
----
-
-## Architecture
-
-```mermaid
-flowchart LR
-    Input["themes.json + 7 engine/*.js"] --> Build["scripts/build_payload.mjs (Pure Node 22)"]
-    Build --> Payload["dist/theme_payload.js (Single IIFE)"]
-    Payload --> Daemon["daemon/theme_daemon.js (CDP + 127.0.0.1 Media)"]
-    Daemon --> Engine["Antigravity Renderer (Zero Live Blur · Studio · Opt-In FX)"]
+```text
+themes/themes.json + engine/{palette,studio,core}.js
+        │  scripts/build_payload.mjs (Node.js >= 22, không cần npm install)
+        ▼
+dist/theme_payload.js
+        │  daemon/theme_daemon.js inject qua CDP (DevToolsActivePort)
+        ▼
+Antigravity App  +  media server loopback 127.0.0.1 (có token) cho video nền
 ```
 
----
+Daemon chỉ nghe trên `127.0.0.1`, media server yêu cầu token ngẫu nhiên và chỉ phục vụ file trong `user_media/`. Cấu hình lưu ở `theme_config.json` (daemon chỉ ghi các khóa hợp lệ).
 
-## Key Highlights
+## Cài đặt (Windows)
 
-- **Zero Live Blur (60fps):** Pre-baked offscreen canvas glass eliminates Electron scroll jank from CSS `backdrop-filter`.
-- **Pure Node.js ≥ 22 Pipeline:** Zero `npm install`, zero Python required — bundles 7 modular `engine/*.js` files cleanly.
-- **3-Tab Native `<dialog>` Studio (`Ctrl+Alt+T`):** Live EN/VI UI for presets, WCAG ≥ 4.5:1 Auto-Match Colors, video wallpapers, and `.agytheme.json` packs.
-- **Opt-In Motion FX & Companions (0% Idle):** 30fps Ambient FX and 3 Anime Chibi packs plus SVG Character Builder — off by default.
-- **Loopback Tokenized Media Server:** Streams local `.mp4`/`.webm` via HTTP 206 Range and serves read-only companion packs on `127.0.0.1`.
-- **Split-Browser Safe & 5-Layer Doctor:** `evenodd` `clip-path` keeps embedded pages sharp; `doctor.js` diagnoses all 5 runtime layers.
+Yêu cầu: Node.js >= 22 và Antigravity.
 
----
-
-## Quick Start
-
-Requires **Node.js ≥ 22** and **Antigravity** running with `--remote-debugging-port=0`.
-
-```bash
-# 1. Build the zero-dependency runtime payload
-node scripts/build_payload.mjs
-
-# 2. Install & start the background daemon
-agy-theme.bat --install          # Windows (or double-click agy-theme.bat for EN/VI menu)
-bash scripts/install-unix.sh     # macOS (LaunchAgent) / Linux (systemd --user)
-
-# 3. Verify live & open Studio with Ctrl+Alt+T (Cmd+Option+T on macOS)
-node scripts/doctor.js
-node scripts/verify_cdp.js
+```bat
+agy-theme.bat --install
 ```
 
-To remove cleanly and restore Antigravity's default styling: `node scripts/uninstall.js`.
+Lệnh này build payload (nếu chưa có), vá shortcut Antigravity thêm cờ `--remote-debugging-port=0` (bắt buộc để daemon kết nối CDP), tạo shortcut khởi động cùng Windows và chạy daemon nền. Sau đó thoát hẳn Antigravity ở khay hệ thống rồi mở lại từ Start Menu.
 
----
+Chạy `agy-theme.bat` không kèm tham số để mở menu: cài đặt / bật daemon / tắt daemon / doctor / gỡ cài đặt.
 
-## Doctor CLI & Agent Skill
+```bat
+agy-theme.bat --start      :: bật daemon
+agy-theme.bat --stop       :: tắt daemon
+agy-theme.bat --doctor     :: kiểm tra sức khỏe
+agy-theme.bat --build      :: build lại payload
+agy-theme.bat --uninstall  :: gỡ cài đặt
+```
 
-- **5-Layer Diagnostics & Update Recovery:** Run `node scripts/doctor.js` (add `--lang vi` for Vietnamese) anytime a theme disappears after an Antigravity v2.33.0+ auto-update.
-- **Install as an Antigravity Skill:** Clone into `~/.gemini/config/skills/antigravity-custom-theme/` (global) or `.agents/skills/antigravity-custom-theme/` (workspace), then prompt your agent with any image + aesthetic mood.
-- **Deep Documentation:** Read [**`docs/FEATURES.md`**](./docs/FEATURES.md) for full Studio tab specs, Character Builder options, update troubleshooting, and repo tree, plus [**`references/theme-schema.md`**](./references/theme-schema.md) and [**`SKILL.md`**](./SKILL.md).
+## Sử dụng
+
+Mở panel bằng `Ctrl+Alt+T` (hoặc nút "Đổi giao diện"), chọn ảnh/video, kéo slider, bật "Tự lấy màu từ ảnh" nếu muốn giao diện đổi màu theo ảnh. "Khôi phục mặc định" đưa mọi thứ về preset tối ban đầu và xóa video đã tải.
+
+## Khi Antigravity cập nhật mà theme biến mất
+
+Chạy `agy-theme.bat --doctor` để xem bước nào hỏng (Node/payload, CDP, daemon, cấu hình, inject). Thường chỉ cần cài lại bằng `agy-theme.bat --install` rồi mở lại Antigravity từ shortcut đã vá.
+
+## Gỡ cài đặt
+
+```bat
+agy-theme.bat --uninstall
+```
+
+Lệnh này xóa shortcut khởi động, dừng daemon và gỡ theme khỏi các cửa sổ đang mở. Cờ `--remote-debugging-port=0` trên shortcut Antigravity được giữ nguyên (có thể đã có từ trước); nếu không muốn nữa, xóa thủ công trong Properties → Target của shortcut.
+
+## Tài liệu thêm
+
+- `docs/FEATURES.md` — mô tả kỹ thuật.
+- `references/theme-schema.md` — schema preset và cấu hình.
+- `SKILL.md` — hướng dẫn cho AI agent khi sửa repo này.
 
 ## License
 
-MIT
+MIT. Dựa trên [giakietdev/antigravity-custom-theme-skill](https://github.com/giakietdev/antigravity-custom-theme-skill); xem `LICENSE`.

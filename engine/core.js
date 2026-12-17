@@ -5,57 +5,33 @@
   const DEFAULT_THEME_KEY = THEME_KEYS[0] || 'Default';
 
   const STORAGE_THEME = 'agy_theme_v3';
-  const STORAGE_BUBBLE = 'agy_bubble_v3';
-  const STORAGE_INPUT = 'agy_input_v3';
   const STORAGE_DIMMING = 'agy_dimming_v3';
   const STORAGE_WP_ENABLED = 'agy_wp_enabled_v3';
   const STORAGE_CUSTOM_WP = 'agy_custom_wp_v3';
-  const STORAGE_USER_AVATAR = 'agy_user_avatar_v3';
-  const STORAGE_AGENT_AVATAR = 'agy_agent_avatar_v3';
   const STORAGE_GLASS_BLUR = 'agy_glass_blur_v3';
-  const STORAGE_AVATAR_SIZE = 'agy_avatar_size_v3';
-  const STORAGE_AVATAR_RADIUS = 'agy_avatar_radius_v3';
-
+  const STORAGE_GLASS_OPACITY = 'agy_glass_opacity_v5';
   const STORAGE_CUSTOM_PALETTE = 'agy_custom_palette_v4';
   const STORAGE_CUSTOM_VIDEO = 'agy_custom_video_v4';
-  const STORAGE_AMBIENT_FX = 'agy_ambient_fx_v4';
-  const STORAGE_AMBIENT_DENSITY = 'agy_ambient_density_v4';
-  const STORAGE_COMPOSER_AURA = 'agy_composer_aura_v4';
-  const STORAGE_TYPING_SPARKS = 'agy_typing_sparks_v4';
-  const STORAGE_COMPANION_ENABLED = 'agy_companion_enabled_v4';
-  const STORAGE_COMPANION_PRESET = 'agy_companion_preset_v4';
-  const STORAGE_COMPANION_DOCK = 'agy_companion_dock_v4';
-  const STORAGE_COMPANION_SIZE = 'agy_companion_size_v4';
-  const STORAGE_COMPANION_QUIPS = 'agy_companion_quips_v4';
-  const STORAGE_COMPANION_CUSTOM = 'agy_companion_custom_v4';
-  const STORAGE_CHAT_FONT = 'agy_chat_font_v4';
-  const STORAGE_CHAT_FONT_SIZE = 'agy_chat_font_size_v4';
-  const STORAGE_BUBBLE_RADIUS = 'agy_bubble_radius_v4';
-  const STORAGE_AUTO_SCHEME = 'agy_auto_color_scheme_v4';
-  const STORAGE_DAY_THEME = 'agy_day_theme_v4';
-  const STORAGE_NIGHT_THEME = 'agy_night_theme_v4';
-  const STORAGE_LANGUAGE = 'agy_language_v4';
-  const STORAGE_COMPANION_CHAR = 'agy_companion_char_v4';
+  const STORAGE_AUTO_PALETTE = 'agy_auto_palette_v5';
 
   const ALL_STORAGE_KEYS = [
-    STORAGE_THEME, STORAGE_BUBBLE, STORAGE_INPUT, STORAGE_DIMMING, STORAGE_WP_ENABLED,
-    STORAGE_CUSTOM_WP, STORAGE_USER_AVATAR, STORAGE_AGENT_AVATAR, STORAGE_GLASS_BLUR,
-    STORAGE_AVATAR_SIZE, STORAGE_AVATAR_RADIUS,
-    STORAGE_CUSTOM_PALETTE, STORAGE_CUSTOM_VIDEO, STORAGE_AMBIENT_FX, STORAGE_AMBIENT_DENSITY,
-    STORAGE_COMPOSER_AURA, STORAGE_TYPING_SPARKS, STORAGE_COMPANION_ENABLED,
-    STORAGE_COMPANION_PRESET, STORAGE_COMPANION_DOCK, STORAGE_COMPANION_SIZE,
-    STORAGE_COMPANION_QUIPS, STORAGE_COMPANION_CUSTOM, STORAGE_CHAT_FONT,
-    STORAGE_CHAT_FONT_SIZE, STORAGE_BUBBLE_RADIUS, STORAGE_AUTO_SCHEME,
-    STORAGE_DAY_THEME, STORAGE_NIGHT_THEME, STORAGE_LANGUAGE, STORAGE_COMPANION_CHAR
+    STORAGE_THEME, STORAGE_DIMMING, STORAGE_WP_ENABLED, STORAGE_CUSTOM_WP,
+    STORAGE_GLASS_BLUR, STORAGE_GLASS_OPACITY, STORAGE_CUSTOM_PALETTE,
+    STORAGE_CUSTOM_VIDEO, STORAGE_AUTO_PALETTE
   ];
 
-  const VALID_AMBIENT_FX = new Set(['off', 'stardust', 'sakura', 'snow', 'cyber_rain', 'aurora']);
-  const VALID_DENSITY = new Set(['low', 'medium', 'high']);
-  const VALID_COMPANION_PRESET = new Set([
-    'lumina_chibi', 'kitsune_miko', 'astral_neko',
-    'astro_cat', 'cyber_fox', 'cosmic_wisp', 'builder', 'custom'
-  ]);
-  const VALID_COMPANION_DOCK = new Set(['composer', 'corner']);
+  // Keys written by the pre-slim (v2) build; removed on reset so restore is complete.
+  const LEGACY_STORAGE_KEYS = [
+    'agy_bubble_v3', 'agy_input_v3', 'agy_user_avatar_v3', 'agy_agent_avatar_v3',
+    'agy_avatar_size_v3', 'agy_avatar_radius_v3', 'agy_ambient_fx_v4',
+    'agy_ambient_density_v4', 'agy_composer_aura_v4', 'agy_typing_sparks_v4',
+    'agy_companion_enabled_v4', 'agy_companion_preset_v4', 'agy_companion_dock_v4',
+    'agy_companion_size_v4', 'agy_companion_quips_v4', 'agy_companion_custom_v4',
+    'agy_companion_char_v4', 'agy_chat_font_v4', 'agy_chat_font_size_v4',
+    'agy_bubble_radius_v4', 'agy_auto_color_scheme_v4', 'agy_day_theme_v4',
+    'agy_night_theme_v4', 'agy_language_v4'
+  ];
+
   const VALID_MEDIA_EXTS = new Set(['.mp4', '.webm', '.webp', '.gif', '.png', '.jpg', '.jpeg']);
 
   const PALETTE_STRING_KEYS = [
@@ -68,34 +44,9 @@
   ];
 
   const CONFIG_KEYS = [
-    'themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'customWp',
-    'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius',
-    'customPalette', 'customVideo', 'ambientFx', 'ambientDensity', 'composerAura',
-    'typingSparks', 'companionEnabled', 'companionPreset', 'companionDock',
-    'companionSize', 'companionQuips', 'companionCustom', 'companionChar', 'chatFont',
-    'chatFontSize', 'bubbleRadius', 'autoColorScheme', 'dayTheme', 'nightTheme', 'language'
+    'themeName', 'dimming', 'wpEnabled', 'customWp', 'glassBlur', 'glassOpacity',
+    'customPalette', 'customVideo', 'autoPalette'
   ];
-
-  const CHECK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
-
-  const INPUT_STYLES = {
-    'sync': {
-      label: 'Synced Ornament Frame',
-      desc: 'Follows the active theme borders & decorative SVG ornament'
-    },
-    'double_gold': {
-      label: 'Amber Gold Double Border',
-      desc: 'Warm metallic double border with corner filigree'
-    },
-    'glass': {
-      label: 'Translucent Crystal Glass',
-      desc: 'Lets more of your background artwork shine through'
-    },
-    'minimal': {
-      label: 'Minimal Clean',
-      desc: 'Sleek subtle border without top decorative stickers'
-    }
-  };
 
   function escapeHtml(str) {
     return String(str ?? '')
@@ -118,13 +69,6 @@
     return trimmed;
   }
 
-  function safeFontFamily(val) {
-    if (typeof val !== 'string') return '';
-    const cleaned = val.trim().replace(/[;{}<>()[\]\r\n\\]/g, '').slice(0, 120);
-    if (!cleaned || /url\s*\(|expression/i.test(cleaned)) return '';
-    return cleaned;
-  }
-
   function sanitizePalette(raw) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
     const out = {};
@@ -142,50 +86,6 @@
       count++;
     }
     return count > 0 ? out : null;
-  }
-
-  function sanitizeCompanionCustom(raw) {
-    const base = { idle: '', working: '', done: '' };
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
-    ['idle', 'working', 'done'].forEach((k) => {
-      if (typeof raw[k] === 'string') base[k] = raw[k].trim();
-    });
-    return base;
-  }
-
-  function sanitizeLanguage(v) {
-    return v === 'vi' ? 'vi' : 'en';
-  }
-
-  function sanitizeHexColor(v, fallback, allowEmpty) {
-    if (typeof v !== 'string') return fallback;
-    const s = v.trim();
-    if (!s) return allowEmpty ? '' : fallback;
-    return /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(s) ? s : fallback;
-  }
-
-  function sanitizeCompanionChar(raw) {
-    if (_AGY.mod && _AGY.mod.charBuilder && typeof _AGY.mod.charBuilder.sanitizeChar === 'function') {
-      try { return _AGY.mod.charBuilder.sanitizeChar(raw); } catch (e) {}
-    }
-    const r = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
-    const bodies = ['cat', 'fox', 'bunny', 'bot', 'ghost', 'slime'];
-    const ears = ['none', 'pointy', 'round', 'floppy', 'antenna', 'horns'];
-    const eyes = ['sparkle', 'happy', 'chill', 'visor', 'star', 'sleepy'];
-    const mouths = ['smile', 'cat', 'open', 'smirk', 'none'];
-    const accs = ['none', 'headphones', 'halo', 'crown', 'glasses', 'bow', 'cap'];
-    return {
-      name: typeof r.name === 'string' ? r.name.trim().slice(0, 24) : 'Mochi',
-      body: bodies.includes(r.body) ? r.body : 'cat',
-      ears: ears.includes(r.ears) ? r.ears : 'pointy',
-      eyes: eyes.includes(r.eyes) ? r.eyes : 'sparkle',
-      mouth: mouths.includes(r.mouth) ? r.mouth : 'cat',
-      accessory: accs.includes(r.accessory) ? r.accessory : 'none',
-      bodyColor: sanitizeHexColor(r.bodyColor, '#1e293b', false),
-      accentColor: sanitizeHexColor(r.accentColor, '', true),
-      cheekColor: sanitizeHexColor(r.cheekColor, '#f472b6', true),
-      customQuips: typeof r.customQuips === 'string' ? r.customQuips.trim().slice(0, 320) : ''
-    };
   }
 
   function parseFiniteInt(val, fallback) {
@@ -223,109 +123,32 @@
 
   function getState() {
     const init = window.__AGY_INITIAL_CONFIG__ || {};
-    const themeName = resolveThemeKey(localStorage.getItem(STORAGE_THEME) || init.themeName, DEFAULT_THEME_KEY);
-    const bubbleName = resolveThemeKey(localStorage.getItem(STORAGE_BUBBLE) || init.bubbleName, themeName);
-    const rawInput = localStorage.getItem(STORAGE_INPUT) || init.inputStyle || 'sync';
-    const inputStyle = INPUT_STYLES[rawInput] ? rawInput : 'sync';
-    const dimming = clampInt(localStorage.getItem(STORAGE_DIMMING) ?? init.dimming, 15, 92, 69);
-    const wpEnabled = readBool(STORAGE_WP_ENABLED, init.wpEnabled, true);
-    const customWp = localStorage.getItem(STORAGE_CUSTOM_WP) ?? init.customWp ?? '';
-    const userAvatar = localStorage.getItem(STORAGE_USER_AVATAR) ?? init.userAvatar ?? '';
-    const agentAvatar = localStorage.getItem(STORAGE_AGENT_AVATAR) ?? init.agentAvatar ?? '';
-    const glassBlur = clampInt(localStorage.getItem(STORAGE_GLASS_BLUR) ?? init.glassBlur, 0, 16, 3);
-    const avatarSize = clampInt(localStorage.getItem(STORAGE_AVATAR_SIZE) ?? init.avatarSize, 22, 52, 32);
-    const avatarRadius = clampInt(localStorage.getItem(STORAGE_AVATAR_RADIUS) ?? init.avatarRadius, 0, 50, 50);
-
-    const customPalette = sanitizePalette(readJson(STORAGE_CUSTOM_PALETTE, init.customPalette));
-    const customVideo = String(localStorage.getItem(STORAGE_CUSTOM_VIDEO) ?? init.customVideo ?? '').trim();
-    const rawFx = String(localStorage.getItem(STORAGE_AMBIENT_FX) ?? init.ambientFx ?? 'off');
-    const ambientFx = VALID_AMBIENT_FX.has(rawFx) ? rawFx : 'off';
-    const rawDensity = String(localStorage.getItem(STORAGE_AMBIENT_DENSITY) ?? init.ambientDensity ?? 'medium');
-    const ambientDensity = VALID_DENSITY.has(rawDensity) ? rawDensity : 'medium';
-    const composerAura = readBool(STORAGE_COMPOSER_AURA, init.composerAura, false);
-    const typingSparks = readBool(STORAGE_TYPING_SPARKS, init.typingSparks, false);
-
-    const companionEnabled = readBool(STORAGE_COMPANION_ENABLED, init.companionEnabled, false);
-    const rawPreset = String(localStorage.getItem(STORAGE_COMPANION_PRESET) ?? init.companionPreset ?? 'astro_cat');
-    const companionPreset = VALID_COMPANION_PRESET.has(rawPreset) ? rawPreset : 'astro_cat';
-    const rawDock = String(localStorage.getItem(STORAGE_COMPANION_DOCK) ?? init.companionDock ?? 'composer');
-    const companionDock = VALID_COMPANION_DOCK.has(rawDock) ? rawDock : 'composer';
-    const companionSize = clampInt(localStorage.getItem(STORAGE_COMPANION_SIZE) ?? init.companionSize, 44, 128, 68);
-    const companionQuips = readBool(STORAGE_COMPANION_QUIPS, init.companionQuips, true);
-    const companionCustom = sanitizeCompanionCustom(readJson(STORAGE_COMPANION_CUSTOM, init.companionCustom));
-    const companionChar = sanitizeCompanionChar(readJson(STORAGE_COMPANION_CHAR, init.companionChar));
-
-    const chatFont = safeFontFamily(localStorage.getItem(STORAGE_CHAT_FONT) ?? init.chatFont ?? '');
-    const rawFontSize = parseFiniteInt(localStorage.getItem(STORAGE_CHAT_FONT_SIZE) ?? init.chatFontSize, 0);
-    const chatFontSize = rawFontSize > 0 ? clampInt(rawFontSize, 13, 17, 0) : 0;
-    const rawBubbleRad = parseFiniteInt(localStorage.getItem(STORAGE_BUBBLE_RADIUS) ?? init.bubbleRadius, 0);
-    const bubbleRadius = rawBubbleRad > 0 ? clampInt(rawBubbleRad, 6, 20, 0) : 0;
-
-    const autoColorScheme = readBool(STORAGE_AUTO_SCHEME, init.autoColorScheme, false);
-    const defaultDay = THEMES['Porcelain Daylight'] ? 'Porcelain Daylight' : DEFAULT_THEME_KEY;
-    const defaultNight = THEMES['WLOP Cosmic'] ? 'WLOP Cosmic' : DEFAULT_THEME_KEY;
-    const dayTheme = resolveThemeKey(localStorage.getItem(STORAGE_DAY_THEME) || init.dayTheme, defaultDay);
-    const nightTheme = resolveThemeKey(localStorage.getItem(STORAGE_NIGHT_THEME) || init.nightTheme, defaultNight);
-    const language = sanitizeLanguage(localStorage.getItem(STORAGE_LANGUAGE) ?? init.language ?? 'en');
-
-    return {
-      themeName, bubbleName, inputStyle, dimming, wpEnabled, customWp,
-      userAvatar, agentAvatar, glassBlur, avatarSize, avatarRadius,
-      customPalette, customVideo, ambientFx, ambientDensity, composerAura,
-      typingSparks, companionEnabled, companionPreset, companionDock,
-      companionSize, companionQuips, companionCustom, companionChar, chatFont,
-      chatFontSize, bubbleRadius, autoColorScheme, dayTheme, nightTheme, language
-    };
+    return normalizeState({
+      themeName: localStorage.getItem(STORAGE_THEME) || init.themeName,
+      dimming: localStorage.getItem(STORAGE_DIMMING) ?? init.dimming,
+      wpEnabled: readBool(STORAGE_WP_ENABLED, init.wpEnabled, true),
+      customWp: localStorage.getItem(STORAGE_CUSTOM_WP) ?? init.customWp ?? '',
+      glassBlur: localStorage.getItem(STORAGE_GLASS_BLUR) ?? init.glassBlur,
+      glassOpacity: localStorage.getItem(STORAGE_GLASS_OPACITY) ?? init.glassOpacity,
+      customPalette: readJson(STORAGE_CUSTOM_PALETTE, init.customPalette),
+      customVideo: localStorage.getItem(STORAGE_CUSTOM_VIDEO) ?? init.customVideo ?? '',
+      autoPalette: readBool(STORAGE_AUTO_PALETTE, init.autoPalette, false)
+    });
   }
 
   function normalizeState(raw) {
-    const themeName = resolveThemeKey(raw.themeName, DEFAULT_THEME_KEY);
-    const bubbleName = resolveThemeKey(raw.bubbleName, themeName);
-    const inputStyle = INPUT_STYLES[raw.inputStyle] ? raw.inputStyle : 'sync';
-    const dimming = clampInt(raw.dimming, 15, 92, 69);
-    const wpEnabled = Boolean(raw.wpEnabled);
-    const customWp = typeof raw.customWp === 'string' ? raw.customWp : '';
-    const userAvatar = typeof raw.userAvatar === 'string' ? raw.userAvatar : '';
-    const agentAvatar = typeof raw.agentAvatar === 'string' ? raw.agentAvatar : '';
-    const glassBlur = clampInt(raw.glassBlur, 0, 16, 3);
-    const avatarSize = clampInt(raw.avatarSize, 22, 52, 32);
-    const avatarRadius = clampInt(raw.avatarRadius, 0, 50, 50);
-
-    const customPalette = sanitizePalette(raw.customPalette);
-    const customVideo = typeof raw.customVideo === 'string' ? raw.customVideo.trim() : '';
-    const ambientFx = VALID_AMBIENT_FX.has(raw.ambientFx) ? raw.ambientFx : 'off';
-    const ambientDensity = VALID_DENSITY.has(raw.ambientDensity) ? raw.ambientDensity : 'medium';
-    const composerAura = Boolean(raw.composerAura);
-    const typingSparks = Boolean(raw.typingSparks);
-
-    const companionEnabled = Boolean(raw.companionEnabled);
-    const companionPreset = VALID_COMPANION_PRESET.has(raw.companionPreset) ? raw.companionPreset : 'astro_cat';
-    const companionDock = VALID_COMPANION_DOCK.has(raw.companionDock) ? raw.companionDock : 'composer';
-    const companionSize = clampInt(raw.companionSize, 44, 128, 68);
-    const companionQuips = raw.companionQuips !== undefined ? Boolean(raw.companionQuips) : true;
-    const companionCustom = sanitizeCompanionCustom(raw.companionCustom);
-    const companionChar = sanitizeCompanionChar(raw.companionChar);
-
-    const chatFont = safeFontFamily(raw.chatFont || '');
-    const rawFs = parseFiniteInt(raw.chatFontSize, 0);
-    const chatFontSize = rawFs > 0 ? clampInt(rawFs, 13, 17, 0) : 0;
-    const rawBr = parseFiniteInt(raw.bubbleRadius, 0);
-    const bubbleRadius = rawBr > 0 ? clampInt(rawBr, 6, 20, 0) : 0;
-
-    const autoColorScheme = Boolean(raw.autoColorScheme);
-    const defaultDay = THEMES['Porcelain Daylight'] ? 'Porcelain Daylight' : DEFAULT_THEME_KEY;
-    const defaultNight = THEMES['WLOP Cosmic'] ? 'WLOP Cosmic' : DEFAULT_THEME_KEY;
-    const dayTheme = resolveThemeKey(raw.dayTheme, defaultDay);
-    const nightTheme = resolveThemeKey(raw.nightTheme, defaultNight);
-    const language = sanitizeLanguage(raw.language);
-
+    const r = (raw && typeof raw === 'object') ? raw : {};
     return {
-      themeName, bubbleName, inputStyle, dimming, wpEnabled, customWp,
-      userAvatar, agentAvatar, glassBlur, avatarSize, avatarRadius,
-      customPalette, customVideo, ambientFx, ambientDensity, composerAura,
-      typingSparks, companionEnabled, companionPreset, companionDock,
-      companionSize, companionQuips, companionCustom, companionChar, chatFont,
-      chatFontSize, bubbleRadius, autoColorScheme, dayTheme, nightTheme, language
+      // Unknown/removed preset names (e.g. from the v2 build) fall back to the dark preset.
+      themeName: resolveThemeKey(r.themeName, DEFAULT_THEME_KEY),
+      dimming: clampInt(r.dimming, 15, 92, 69),
+      wpEnabled: r.wpEnabled !== undefined ? Boolean(r.wpEnabled) : true,
+      customWp: typeof r.customWp === 'string' ? r.customWp : '',
+      glassBlur: clampInt(r.glassBlur, 0, 16, 3),
+      glassOpacity: clampInt(r.glassOpacity, 20, 100, 100),
+      customPalette: sanitizePalette(r.customPalette),
+      customVideo: typeof r.customVideo === 'string' ? r.customVideo.trim() : '',
+      autoPalette: Boolean(r.autoPalette)
     };
   }
 
@@ -348,26 +171,6 @@
     const api = window.__AGY_MEDIA_API__;
     if (api && api.baseUrl && api.token) {
       return `${api.baseUrl}/media/${encodeURIComponent(trimmed)}?t=${encodeURIComponent(api.token)}`;
-    }
-    return '';
-  }
-
-  function resolveAssetUrl(relPath) {
-    if (!relPath || typeof relPath !== 'string') return '';
-    const trimmed = relPath.trim().replace(/^\/+/, '');
-    if (!trimmed) return '';
-    if (
-      trimmed.includes('..') ||
-      trimmed.includes('\\') ||
-      trimmed.includes('\0') ||
-      /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed) ||
-      !/^[a-z0-9_/-]+\.(webp|png|gif)$/.test(trimmed)
-    ) {
-      return '';
-    }
-    const api = window.__AGY_MEDIA_API__;
-    if (api && api.baseUrl && api.token) {
-      return `${api.baseUrl}/assets/${trimmed}?t=${encodeURIComponent(api.token)}`;
     }
     return '';
   }
@@ -457,36 +260,6 @@
     reader.readAsDataURL(file);
   }
 
-  // Downscale user/agent avatar uploads to 192x192 WebP once so theme_config.json stays tiny
-  function compressAvatarFile(file, callback) {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        try {
-          const size = 192;
-          const canvas = document.createElement('canvas');
-          canvas.width = size;
-          canvas.height = size;
-          const ctx = canvas.getContext('2d');
-          const natW = img.naturalWidth || size;
-          const natH = img.naturalHeight || size;
-          const side = Math.min(natW, natH);
-          const sx = Math.max(0, Math.floor((natW - side) / 2));
-          const sy = Math.max(0, Math.floor((natH - side) / 2));
-          ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
-          const out = canvas.toDataURL('image/webp', 0.88);
-          callback(out && out.startsWith('data:image/webp') ? out : canvas.toDataURL('image/png'));
-        } catch (e) {
-          callback(String(reader.result || ''));
-        }
-      };
-      img.onerror = () => callback(String(reader.result || ''));
-      img.src = String(reader.result || '');
-    };
-    reader.readAsDataURL(file);
-  }
-
   // Pre-bake L-shaped header/sidebar glass blur once per theme/dimming change to avoid per-frame GPU backdrop readback
   function syncPrebakedGlass(wpUrl, overlayRgb, overlayAlpha, tintBg, blurStr) {
     const shell = document.querySelector('.agy-shell');
@@ -541,43 +314,16 @@
     window.__AGY_INITIAL_CONFIG__ = { ...st };
     try {
       localStorage.setItem(STORAGE_THEME, st.themeName);
-      localStorage.setItem(STORAGE_BUBBLE, st.bubbleName);
-      localStorage.setItem(STORAGE_INPUT, st.inputStyle);
       localStorage.setItem(STORAGE_DIMMING, String(st.dimming));
       localStorage.setItem(STORAGE_WP_ENABLED, String(st.wpEnabled));
       if (overrides.customWp !== undefined) localStorage.setItem(STORAGE_CUSTOM_WP, st.customWp);
-      if (overrides.userAvatar !== undefined) localStorage.setItem(STORAGE_USER_AVATAR, st.userAvatar);
-      if (overrides.agentAvatar !== undefined) localStorage.setItem(STORAGE_AGENT_AVATAR, st.agentAvatar);
       if (overrides.glassBlur !== undefined) localStorage.setItem(STORAGE_GLASS_BLUR, String(st.glassBlur));
-      if (overrides.avatarSize !== undefined) localStorage.setItem(STORAGE_AVATAR_SIZE, String(st.avatarSize));
-      if (overrides.avatarRadius !== undefined) localStorage.setItem(STORAGE_AVATAR_RADIUS, String(st.avatarRadius));
-
+      if (overrides.glassOpacity !== undefined) localStorage.setItem(STORAGE_GLASS_OPACITY, String(st.glassOpacity));
       if (overrides.customPalette !== undefined) {
         localStorage.setItem(STORAGE_CUSTOM_PALETTE, st.customPalette ? JSON.stringify(st.customPalette) : 'null');
       }
       if (overrides.customVideo !== undefined) localStorage.setItem(STORAGE_CUSTOM_VIDEO, st.customVideo);
-      if (overrides.ambientFx !== undefined) localStorage.setItem(STORAGE_AMBIENT_FX, st.ambientFx);
-      if (overrides.ambientDensity !== undefined) localStorage.setItem(STORAGE_AMBIENT_DENSITY, st.ambientDensity);
-      if (overrides.composerAura !== undefined) localStorage.setItem(STORAGE_COMPOSER_AURA, String(st.composerAura));
-      if (overrides.typingSparks !== undefined) localStorage.setItem(STORAGE_TYPING_SPARKS, String(st.typingSparks));
-      if (overrides.companionEnabled !== undefined) localStorage.setItem(STORAGE_COMPANION_ENABLED, String(st.companionEnabled));
-      if (overrides.companionPreset !== undefined) localStorage.setItem(STORAGE_COMPANION_PRESET, st.companionPreset);
-      if (overrides.companionDock !== undefined) localStorage.setItem(STORAGE_COMPANION_DOCK, st.companionDock);
-      if (overrides.companionSize !== undefined) localStorage.setItem(STORAGE_COMPANION_SIZE, String(st.companionSize));
-      if (overrides.companionQuips !== undefined) localStorage.setItem(STORAGE_COMPANION_QUIPS, String(st.companionQuips));
-      if (overrides.companionCustom !== undefined) {
-        localStorage.setItem(STORAGE_COMPANION_CUSTOM, JSON.stringify(st.companionCustom));
-      }
-      if (overrides.companionChar !== undefined) {
-        localStorage.setItem(STORAGE_COMPANION_CHAR, JSON.stringify(st.companionChar));
-      }
-      if (overrides.chatFont !== undefined) localStorage.setItem(STORAGE_CHAT_FONT, st.chatFont);
-      if (overrides.chatFontSize !== undefined) localStorage.setItem(STORAGE_CHAT_FONT_SIZE, String(st.chatFontSize));
-      if (overrides.bubbleRadius !== undefined) localStorage.setItem(STORAGE_BUBBLE_RADIUS, String(st.bubbleRadius));
-      if (overrides.autoColorScheme !== undefined) localStorage.setItem(STORAGE_AUTO_SCHEME, String(st.autoColorScheme));
-      if (overrides.dayTheme !== undefined) localStorage.setItem(STORAGE_DAY_THEME, st.dayTheme);
-      if (overrides.nightTheme !== undefined) localStorage.setItem(STORAGE_NIGHT_THEME, st.nightTheme);
-      if (overrides.language !== undefined) localStorage.setItem(STORAGE_LANGUAGE, st.language);
+      if (overrides.autoPalette !== undefined) localStorage.setItem(STORAGE_AUTO_PALETTE, String(st.autoPalette));
     } catch (e) {}
 
     if (window.agySaveThemeConfig) {
@@ -593,58 +339,32 @@
       deleteMediaFile(prev.customVideo).catch(() => {});
     }
     try {
-      ALL_STORAGE_KEYS.forEach((k) => localStorage.removeItem(k));
+      ALL_STORAGE_KEYS.concat(LEGACY_STORAGE_KEYS).forEach((k) => localStorage.removeItem(k));
     } catch (e) {}
-    const defaultDay = THEMES['Porcelain Daylight'] ? 'Porcelain Daylight' : DEFAULT_THEME_KEY;
-    const defaultNight = THEMES['WLOP Cosmic'] ? 'WLOP Cosmic' : DEFAULT_THEME_KEY;
     return applyTheme({
       themeName: DEFAULT_THEME_KEY,
-      bubbleName: DEFAULT_THEME_KEY,
-      inputStyle: 'sync',
       dimming: 69,
       wpEnabled: true,
       customWp: '',
-      userAvatar: '',
-      agentAvatar: '',
       glassBlur: 3,
-      avatarSize: 32,
-      avatarRadius: 50,
+      glassOpacity: 100,
       customPalette: null,
       customVideo: '',
-      ambientFx: 'off',
-      ambientDensity: 'medium',
-      composerAura: false,
-      typingSparks: false,
-      companionEnabled: false,
-      companionPreset: 'astro_cat',
-      companionDock: 'composer',
-      companionSize: 68,
-      companionQuips: true,
-      companionCustom: { idle: '', working: '', done: '' },
-      companionChar: sanitizeCompanionChar(null),
-      chatFont: '',
-      chatFontSize: 0,
-      bubbleRadius: 0,
-      autoColorScheme: false,
-      dayTheme: defaultDay,
-      nightTheme: defaultNight,
-      language: 'en'
+      autoPalette: false
     });
   }
 
   function applyTheme(overrides = {}) {
     const st = normalizeState({ ...getState(), ...overrides });
     persistState(st, overrides);
-    if (typeof _AGY.setLang === 'function') {
-      _AGY.setLang(st.language);
-    }
 
     const baseMainTheme = THEMES[st.themeName] || THEMES[DEFAULT_THEME_KEY] || {};
     const mainTheme = st.customPalette ? { ...baseMainTheme, ...st.customPalette } : baseMainTheme;
-    const rawBubbleTheme = THEMES[st.bubbleName] || baseMainTheme;
-    const bubbleTheme = (st.customPalette && st.bubbleName === st.themeName)
-      ? { ...rawBubbleTheme, ...st.customPalette }
-      : rawBubbleTheme;
+    // Panel "glass" slider: scale surface alpha without touching preset colors.
+    const glass = (color) => {
+      if (!color || st.glassOpacity >= 100 || /gradient|url\(/i.test(color)) return color;
+      return `color-mix(in srgb, ${color} ${st.glassOpacity}%, transparent)`;
+    };
     const wpUrl = st.customWp || mainTheme.wallpaper || '';
 
     const oldLegacy = document.getElementById('antigravity-ho-ly-chibi-theme');
@@ -739,193 +459,22 @@
       }
     `;
 
-    const defaultCornerSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M2 20 L2 6 Q2 2 6 2 L20 2' stroke='%23fbbf24' stroke-width='1.5' fill='none' opacity='0.65'/%3E%3Ccircle cx='6' cy='6' r='2' fill='%23fbbf24' opacity='0.75'/%3E%3C/svg%3E";
-    const cornerFiligreeUrl = safeCssUrl(bubbleTheme.cornerSvg || defaultCornerSvg);
-    const safeBubbleSticker = bubbleTheme.sticker ? safeCssUrl(bubbleTheme.sticker) : '';
-
-    const bubbleStickerCss = safeBubbleSticker ? (bubbleTheme.isOrnament ? `
-      .group\\/user-input-step {
-        padding-top: 18px !important;
-      }
-      .agy-user-bubble-frame::before {
-        content: "";
-        position: absolute;
-        top: ${bubbleTheme.stickerTop}px;
-        right: ${bubbleTheme.stickerRight}px;
-        width: ${bubbleTheme.stickerW}px;
-        height: ${bubbleTheme.stickerH}px;
-        background-image: url("${safeBubbleSticker}");
-        background-size: contain;
-        background-position: center;
-        background-repeat: no-repeat;
-        z-index: 25;
-        pointer-events: none;
-        transition: transform 0.2s ease;
-      }
-    ` : `
-      .group\\/user-input-step {
-        padding-top: ${Math.max(36, Math.abs(bubbleTheme.stickerTop || 0) + 8)}px !important;
-      }
-      .agy-user-bubble-frame::before {
-        content: "";
-        position: absolute;
-        top: ${bubbleTheme.stickerTop}px;
-        right: ${bubbleTheme.stickerRight}px;
-        width: ${bubbleTheme.stickerW}px;
-        height: ${bubbleTheme.stickerH}px;
-        background-image: url("${safeBubbleSticker}");
-        background-size: contain;
-        background-position: bottom center;
-        background-repeat: no-repeat;
-        z-index: 25;
-        pointer-events: none;
-        transition: transform 0.2s ease;
-      }
-    `) : `
-      .agy-user-bubble-frame::before { display: none !important; }
-    `;
-
-    const showInputSticker = st.inputStyle !== 'minimal' && safeBubbleSticker;
-    const inputStickerCss = showInputSticker ? (bubbleTheme.isOrnament ? `
-      .surface-composer {
-        margin-top: 16px !important;
-        overflow: visible !important;
-      }
-      .surface-composer::before {
-        content: "";
-        position: absolute;
-        top: ${bubbleTheme.stickerTop}px;
-        right: 16px;
-        width: ${(bubbleTheme.stickerW || 0) + 8}px;
-        height: ${(bubbleTheme.stickerH || 0) + 2}px;
-        background-image: url("${safeBubbleSticker}");
-        background-size: contain;
-        background-position: center;
-        background-repeat: no-repeat;
-        z-index: 30;
-        pointer-events: none;
-      }
-      .surface-composer::after {
-        content: "";
-        position: absolute;
-        bottom: 3px;
-        left: 4px;
-        width: 16px;
-        height: 16px;
-        background-image: url("${cornerFiligreeUrl}");
-        background-size: contain;
-        background-repeat: no-repeat;
-        transform: rotate(180deg);
-        z-index: 25;
-        pointer-events: none;
-        opacity: 0.78;
-      }
-    ` : `
-      .surface-composer {
-        margin-top: 28px !important;
-        overflow: visible !important;
-      }
-      .surface-composer::before {
-        content: "";
-        position: absolute;
-        top: ${(bubbleTheme.stickerTop || 0) - 4}px;
-        right: 16px;
-        width: ${(bubbleTheme.stickerW || 0) + 6}px;
-        height: ${(bubbleTheme.stickerH || 0) + 6}px;
-        background-image: url("${safeBubbleSticker}");
-        background-size: contain;
-        background-position: bottom center;
-        background-repeat: no-repeat;
-        z-index: 30;
-        pointer-events: none;
-      }
-      .surface-composer::after { display: none !important; }
-    `) : `
-      .surface-composer::before,
-      .surface-composer::after { display: none !important; }
-    `;
-
-    const inputCardBg =
-      st.inputStyle === 'glass'
-        ? (bubbleTheme.inputGlassBg || 'rgba(20, 15, 13, 0.52)')
-        : st.inputStyle === 'double_gold'
-        ? 'linear-gradient(145deg, rgba(44, 28, 20, 0.90) 0%, rgba(24, 15, 12, 0.92) 100%)'
-        : (bubbleTheme.inputCardBg || 'rgba(28, 19, 16, 0.88)');
-
-    const inputOuterBorder =
-      st.inputStyle === 'double_gold'
-        ? 'linear-gradient(135deg, #f59e0b 0%, rgba(217, 119, 6, 0.35) 50%, #fbbf24 100%)'
-        : bubbleTheme.frameBg;
-
-    const sidebarBg = mainTheme.sidebarBg || 'rgba(14, 10, 8, 0.68)';
+    const sidebarBg = glass(mainTheme.sidebarBg || 'rgba(14, 10, 8, 0.68)');
     const sidebarHoverBg = mainTheme.sidebarHoverBg || 'rgba(255, 255, 255, 0.08)';
-    const btnBg = mainTheme.btnBg || 'rgba(48, 30, 22, 0.62)';
-    const modalBg = mainTheme.modalBg || 'rgba(14, 12, 12, 0.96)';
-    const innerBubbleBorder = bubbleTheme.isScroll
-      ? '2px solid #78350f'
-      : (bubbleTheme.innerBorder || '1px solid rgba(255, 255, 255, 0.06)');
+    const btnBg = glass(mainTheme.btnBg || 'rgba(48, 30, 22, 0.62)');
+    const modalBg = glass(mainTheme.modalBg || 'rgba(14, 12, 12, 0.96)');
+    const inputCardBg = glass(mainTheme.inputGlassBg || 'rgba(20, 15, 13, 0.52)');
+    const innerBubbleBorder = mainTheme.innerBorder || '1px solid rgba(255, 255, 255, 0.06)';
 
     const isLight = Boolean(mainTheme.isLight);
     const uiInk = mainTheme.uiTextColor || (isLight ? '#0f172a' : 'rgba(248, 250, 252, 0.96)');
     const uiMutedInk = mainTheme.uiMutedColor || (isLight ? '#334155' : 'rgba(241, 245, 249, 0.92)');
     const uiShadow = isLight ? 'none' : '0 1px 4px rgba(0, 0, 0, 0.92), 0 0 8px rgba(0, 0, 0, 0.68)';
-    const pillBg = mainTheme.pillBg || (isLight ? 'rgba(255, 255, 255, 0.78)' : 'rgba(6, 11, 24, 0.78)');
-    const pillHoverBg = mainTheme.pillHoverBg || (isLight ? 'rgba(255, 255, 255, 0.94)' : 'rgba(10, 18, 38, 0.92)');
+    const pillBg = glass(mainTheme.pillBg || (isLight ? 'rgba(255, 255, 255, 0.78)' : 'rgba(6, 11, 24, 0.78)'));
+    const pillHoverBg = glass(mainTheme.pillHoverBg || (isLight ? 'rgba(255, 255, 255, 0.94)' : 'rgba(10, 18, 38, 0.92)'));
     const pillText = mainTheme.pillTextColor || (isLight ? '#0f172a' : '#f8fafc');
     const pillBorder = mainTheme.pillBorder || (isLight ? 'rgba(15, 23, 42, 0.16)' : 'rgba(255, 255, 255, 0.16)');
     const preCodeBg = isLight ? `rgba(${overlayRgb}, 0.72)` : `rgba(${overlayRgb}, 0.56)`;
-
-    const effectiveUserAvatar = st.userAvatar === 'none' ? '' : safeCssUrl(st.userAvatar || mainTheme.userAvatar || '');
-    const effectiveAgentAvatar = st.agentAvatar === 'none' ? '' : safeCssUrl(st.agentAvatar || mainTheme.agentAvatar || '');
-    const avSize = Math.min(52, Math.max(22, Number(st.avatarSize) || 32));
-    const avAgentSize = Math.max(22, avSize - 2);
-    const avRadius = Math.min(50, Math.max(0, Number.isFinite(Number(st.avatarRadius)) ? Number(st.avatarRadius) : 50));
-
-    const avatarCss = `
-      ${effectiveUserAvatar ? `
-      .agy-shell [data-testid="user-message"] {
-        position: relative !important;
-        padding-right: ${avSize + 10}px !important;
-      }
-      .agy-shell [data-testid="user-message"]::after {
-        content: "";
-        position: absolute;
-        right: 0;
-        bottom: 6px;
-        width: ${avSize}px;
-        height: ${avSize}px;
-        border-radius: ${avRadius}%;
-        background-image: url("${effectiveUserAvatar}");
-        background-size: cover;
-        background-position: center;
-        border: 1.5px solid ${mainTheme.primary};
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4), 0 0 8px ${mainTheme.glow};
-        pointer-events: none;
-      }
-      ` : ''}
-      ${effectiveAgentAvatar ? `
-      .agy-shell [data-testid="agent-response"] {
-        position: relative !important;
-        padding-left: ${avAgentSize + 22}px !important;
-        min-height: ${avAgentSize + 20}px !important;
-      }
-      .agy-shell [data-testid="agent-response"]::before {
-        content: "";
-        position: absolute;
-        top: 12px;
-        left: 12px;
-        width: ${avAgentSize}px;
-        height: ${avAgentSize}px;
-        border-radius: ${avRadius}%;
-        background-image: url("${effectiveAgentAvatar}");
-        background-size: cover;
-        background-position: center;
-        border: 1.5px solid ${mainTheme.secondary || mainTheme.primary};
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4), 0 0 8px ${mainTheme.secondaryGlow || mainTheme.glow};
-        pointer-events: none;
-      }
-      ` : ''}
-    `;
 
     const sidebarEnhanceCss = (mainTheme.sidebarEnhanceText || isLight) ? `
       .agy-shell .bg-sidebar a,
@@ -942,7 +491,7 @@
 
     const aiCardCss = mainTheme.aiCardBg ? `
       .agy-shell [data-testid="agent-response"] {
-        background: ${mainTheme.aiCardBg} !important;
+        background: ${glass(mainTheme.aiCardBg)} !important;
         ${isLight ? `color: ${uiInk} !important;` : ''}
         backdrop-filter: none !important;
         border: 1px solid ${mainTheme.aiCardBorder || (isLight ? 'rgba(15, 23, 42, 0.12)' : 'rgba(255, 255, 255, 0.1)')} !important;
@@ -1087,7 +636,7 @@
       }
       ` : ''}
       body:not([data-has-browser-hole="true"]) .agy-shell [data-side-panel-body="true"]:not([data-has-browser-hole="true"]):not(:has([data-browser-hole]:not([data-browser-hole="false"]))) {
-        background: ${mainTheme.aiCardBg || `rgba(${overlayRgb}, 0.72)`} !important;
+        background: ${glass(mainTheme.aiCardBg || `rgba(${overlayRgb}, 0.72)`)} !important;
         ${isLight ? `color: ${uiInk} !important;` : ''}
         backdrop-filter: none !important;
         border-left: 1px solid ${mainTheme.aiCardBorder || (isLight ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.14)')} !important;
@@ -1123,7 +672,7 @@
         inset: 0;
         z-index: 1;
         pointer-events: none;
-        background-color: ${mainTheme.headerBg};
+        background-color: ${glass(mainTheme.headerBg)};
         background-image: var(--agy-l-glass-bg, none);
         background-size: cover;
         background-position: ${bgPosition};
@@ -1146,7 +695,7 @@
       }
       ` : `
       .agy-shell [class*="@container/titlebar"] {
-        background: ${mainTheme.headerBg} !important;
+        background: ${glass(mainTheme.headerBg)} !important;
         backdrop-filter: none !important;
         border-bottom: 1px solid ${mainTheme.headerBorder || 'rgba(56, 189, 248, 0.15)'} !important;
       }
@@ -1179,64 +728,6 @@
       }
     `;
 
-    const frameRadiusPx = st.bubbleRadius >= 6 ? st.bubbleRadius : (bubbleTheme.isScroll ? 6 : 14);
-    const innerRadiusPx = st.bubbleRadius >= 6 ? Math.max(4, st.bubbleRadius - 1) : (bubbleTheme.isScroll ? 5 : 13);
-
-    const typographyVars = [
-      st.chatFont ? `--agy-chat-font: ${st.chatFont}, system-ui, -apple-system, sans-serif;` : '',
-      st.chatFontSize >= 13 ? `--agy-chat-font-size: ${st.chatFontSize}px;` : '',
-      st.bubbleRadius >= 6 ? `--agy-bubble-radius: ${st.bubbleRadius}px;` : ''
-    ].filter(Boolean).join(' ');
-
-    const typographyCss = `
-      ${typographyVars ? `.agy-shell { ${typographyVars} }` : ''}
-      ${st.chatFont ? `
-      .agy-shell [data-testid="agent-response"],
-      .agy-shell .agy-user-bubble {
-        font-family: var(--agy-chat-font) !important;
-      }
-      .agy-shell [data-testid="agent-response"] :is(p, li, td, th, blockquote, h1, h2, h3, h4),
-      .agy-shell .agy-user-bubble :not(code):not(pre) {
-        font-family: var(--agy-chat-font) !important;
-      }
-      ` : ''}
-      ${st.chatFontSize >= 13 ? `
-      .agy-shell [data-testid="agent-response"],
-      .agy-shell [data-testid="agent-response"] :is(p, li, td, th),
-      .agy-shell .agy-user-bubble {
-        font-size: var(--agy-chat-font-size) !important;
-      }
-      ` : ''}
-    `;
-
-    // Composer Living Aura: WCAG 2.3.1 compliant (>= 2.8s gentle cycle), compositor opacity/transform only, zero live blur
-    const composerAuraCss = st.composerAura ? `
-      .surface-composer[data-agy-working="1"] > .surface-composer-card {
-        position: relative !important;
-      }
-      .surface-composer[data-agy-working="1"] > .surface-composer-card::after {
-        content: "";
-        position: absolute;
-        inset: 0;
-        border-radius: inherit;
-        pointer-events: none;
-        z-index: 2;
-        box-shadow: inset 0 0 0 1.5px ${mainTheme.primary || '#fbbf24'}, inset 0 0 18px ${mainTheme.glow || 'rgba(251,191,36,0.28)'}, 0 0 14px ${mainTheme.secondaryGlow || mainTheme.glow || 'rgba(56,189,248,0.22)'};
-        opacity: 0.5;
-        backdrop-filter: none !important;
-      }
-      @media (prefers-reduced-motion: no-preference) {
-        @keyframes agyComposerAuraPulse {
-          0%, 100% { opacity: 0.28; transform: scale(1); }
-          50% { opacity: 0.92; transform: scale(1.003); }
-        }
-        .surface-composer[data-agy-working="1"] > .surface-composer-card::after {
-          will-change: opacity, transform;
-          animation: agyComposerAuraPulse 2.8s ease-in-out infinite;
-        }
-      }
-    ` : '';
-
     styleEl.textContent = `
       ${wpCss}
       ${sidebarOuterCss}
@@ -1266,10 +757,7 @@
       ${sidebarEnhanceCss}
       ${aiCardCss}
       ${sidePanelCss}
-      ${avatarCss}
       ${headerCss}
-      ${typographyCss}
-      ${composerAuraCss}
 
       .agy-button-custom.border.border-border {
         background: ${btnBg} !important;
@@ -1278,47 +766,33 @@
       }
 
       .agy-user-bubble-frame {
-        background: ${bubbleTheme.frameBg} !important;
-        border-radius: ${frameRadiusPx}px !important;
-        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45), 0 0 12px ${bubbleTheme.glow} !important;
+        background: ${mainTheme.frameBg} !important;
+        border-radius: 14px !important;
+        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45), 0 0 12px ${mainTheme.glow} !important;
         position: relative !important;
         overflow: visible !important;
         padding: 1.2px !important;
       }
 
-      .agy-user-bubble-frame::after {
-        content: "";
-        position: absolute;
-        top: 3px;
-        left: 3px;
-        width: ${bubbleTheme.isOrnament ? '16px' : '14px'};
-        height: ${bubbleTheme.isOrnament ? '16px' : '14px'};
-        background-image: url("${cornerFiligreeUrl}");
-        background-size: contain;
-        background-repeat: no-repeat;
-        pointer-events: none;
-        opacity: ${bubbleTheme.isOrnament ? '0.85' : '0.65'};
-      }
-
       .agy-user-bubble {
-        background: ${bubbleTheme.bg} !important;
-        border-radius: ${innerRadiusPx}px !important;
+        background: ${mainTheme.bg} !important;
+        border-radius: 13px !important;
         padding: 8px 16px !important;
-        color: ${bubbleTheme.textColor} !important;
+        color: ${mainTheme.textColor} !important;
         border: ${innerBubbleBorder} !important;
         overflow: visible !important;
         font-weight: 450 !important;
       }
 
       .agy-user-bubble * {
-        color: ${bubbleTheme.textColor} !important;
+        color: ${mainTheme.textColor} !important;
       }
 
       .surface-composer {
-        background: ${inputOuterBorder} !important;
+        background: ${mainTheme.frameBg} !important;
         border-radius: 16px !important;
         padding: 1.5px !important;
-        box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5), 0 0 14px ${bubbleTheme.glow} !important;
+        box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5), 0 0 14px ${mainTheme.glow} !important;
         position: relative !important;
       }
 
@@ -1326,7 +800,7 @@
         background: ${inputCardBg} !important;
         backdrop-filter: none !important;
         border-radius: 14.5px !important;
-        border: ${bubbleTheme.innerBorder || '1px solid rgba(255, 255, 255, 0.07)'} !important;
+        border: ${mainTheme.innerBorder || '1px solid rgba(255, 255, 255, 0.07)'} !important;
       }
 
       .surface-composer [data-testid="project-selector-trigger"],
@@ -1374,17 +848,6 @@
         padding: 2px 8px !important;
       }
 
-      ${bubbleStickerCss}
-      ${inputStickerCss}
-
-      @media (max-width: 640px) {
-        .agy-user-bubble-frame::before,
-        .surface-composer::before {
-          transform: scale(0.78);
-          transform-origin: bottom right;
-        }
-      }
-
       .settings-modal-container {
         background: ${modalBg} !important;
         border: 1px solid ${mainTheme.borderColor} !important;
@@ -1398,7 +861,7 @@
         box-shadow: 0 24px 64px rgba(0, 0, 0, ${isLight ? '0.28' : '0.88'}), 0 0 32px ${mainTheme.glow} !important;
       }
       #agy-custom-theme-modal-header {
-        background: ${mainTheme.modalHeaderBg || (isLight ? 'rgba(241, 245, 249, 0.94)' : 'rgba(22, 16, 14, 0.88)')} !important;
+        background: ${glass(mainTheme.modalHeaderBg || (isLight ? 'rgba(241, 245, 249, 0.94)' : 'rgba(22, 16, 14, 0.88)'))} !important;
       }
       #agy-custom-theme-badge {
         color: ${mainTheme.primary} !important;
@@ -1410,36 +873,57 @@
       }
     `.replace(/\s*\n\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
 
-    const shell = document.querySelector('.agy-shell');
-    if (_AGY.mod.fx && typeof _AGY.mod.fx.sync === 'function') {
-      try { _AGY.mod.fx.sync(st, mainTheme, shell); } catch (e) {}
-    }
-    if (_AGY.mod.companion && typeof _AGY.mod.companion.sync === 'function') {
-      try { _AGY.mod.companion.sync(st, mainTheme); } catch (e) {}
-    }
+    syncVideoWallpaper(st);
     syncTriggerButtonLabels();
     if (_AGY.mod.studio && typeof _AGY.mod.studio.sync === 'function') {
       try { _AGY.mod.studio.sync(st); } catch (e) {}
     }
-    syncWorkingAttribute(st);
     syncTitleBarOverlay(st);
     scheduleTitleBarSync(st);
     return st;
   }
 
-  function syncWorkingAttribute(stOverride) {
+  // Video wallpaper (moved from the removed ambient-FX module): a muted looping
+  // <video> behind the shell, dimmed with the same slider as image wallpapers.
+  let activeVideoUrl = '';
+  function syncVideoWallpaper(stOverride) {
     const st = stOverride || getState();
-    const composer = document.querySelector('.surface-composer');
-    if (!composer) return;
-    if (!st.composerAura && !st.companionEnabled) {
-      if (composer.dataset.agyWorking) delete composer.dataset.agyWorking;
+    const shell = document.querySelector('.agy-shell');
+    const url = (st.wpEnabled && st.customVideo) ? resolveMediaUrl(st.customVideo) : '';
+    let video = document.getElementById('agy-bg-video');
+    if (!url || !shell) {
+      if (video) video.remove();
+      activeVideoUrl = '';
       return;
     }
-    const working = Boolean(document.querySelector('[data-testid="input-cancel-button"], [data-testid="status-loading-spinner"]'));
-    if (working) {
-      if (composer.dataset.agyWorking !== '1') composer.dataset.agyWorking = '1';
-    } else if (composer.dataset.agyWorking) {
-      delete composer.dataset.agyWorking;
+    if (!video) {
+      video = document.createElement('video');
+      video.id = 'agy-bg-video';
+      video.muted = true;
+      video.loop = true;
+      video.playsInline = true;
+      video.preload = 'auto';
+      video.setAttribute('playsinline', '');
+      video.setAttribute('muted', '');
+      video.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;pointer-events:none;';
+      video.addEventListener('error', () => {
+        activeVideoUrl = '';
+        if (video.parentNode) video.remove();
+      });
+    }
+    if (video.parentNode !== shell) shell.insertBefore(video, shell.firstChild);
+    video.style.clipPath = shell.style.getPropertyValue('--agy-hole-clip') || 'none';
+    const dim = Number.isFinite(Number(st.dimming)) ? Number(st.dimming) : 65;
+    video.style.filter = `brightness(${Math.max(0.24, Math.min(1, 1 - dim / 120)).toFixed(2)})`;
+    if (activeVideoUrl !== url) {
+      activeVideoUrl = url;
+      video.src = url;
+      video.load();
+    }
+    if (document.hidden) {
+      try { video.pause(); } catch (e) {}
+    } else if (video.paused) {
+      video.play().catch(() => {});
     }
   }
 
@@ -1508,12 +992,7 @@
       try { window.__AGY_SCROLL_AC__.abort(); } catch (e) {}
       window.__AGY_SCROLL_AC__ = null;
     }
-    if (_AGY.mod.fx && typeof _AGY.mod.fx.destroy === 'function') {
-      try { _AGY.mod.fx.destroy(); } catch (e) {}
-    }
-    if (_AGY.mod.companion && typeof _AGY.mod.companion.destroy === 'function') {
-      try { _AGY.mod.companion.destroy(); } catch (e) {}
-    }
+    activeVideoUrl = '';
     if (_AGY.mod.studio && typeof _AGY.mod.studio.destroy === 'function') {
       try { _AGY.mod.studio.destroy(); } catch (e) {}
     }
@@ -1528,7 +1007,11 @@
       'agy-custom-theme-settings-btn',
       'agy-custom-theme-modal-backdrop',
       'agy-custom-theme-modal-dialog',
-      'agy-studio-style'
+      'agy-studio-style',
+      'agy-bg-video',
+      // DOM left behind by the pre-slim (v2) build, if still mounted.
+      'agy-fx-canvas', 'agy-fx-aurora', 'agy-fx-style', 'agy-fx-pause-btn',
+      'agy-companion-root', 'agy-companion-style'
     ].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.remove();
@@ -1537,9 +1020,6 @@
       delete el.dataset.agyScrollBound;
       el.classList.remove('agy-scrolled');
     });
-    document.querySelectorAll('[data-agy-working]').forEach((el) => {
-      delete el.dataset.agyWorking;
-    });
     const shell = document.querySelector('.agy-shell');
     if (shell) {
       delete shell.dataset.agyHoleActive;
@@ -1547,8 +1027,7 @@
       delete shell.dataset.agyTboMounted;
       [
         '--agy-hole-clip', '--agy-l-glass-bg', '--agy-sidebar-w', '--agy-hdr-h',
-        '--agy-side-l', '--agy-side-t', '--agy-side-r', '--agy-side-b',
-        '--agy-chat-font', '--agy-chat-font-size', '--agy-bubble-radius'
+        '--agy-side-l', '--agy-side-t', '--agy-side-r', '--agy-side-b'
       ].forEach((prop) => {
         shell.style.removeProperty(prop);
       });
@@ -1560,35 +1039,27 @@
     }
   }
 
-  function tr(key, fallback) {
-    if (typeof _AGY.t === 'function') {
-      const val = _AGY.t(key);
-      if (val && val !== key) return val;
-    }
-    return fallback;
-  }
-
   function syncTriggerButtonLabels() {
     const sidebarBtn = document.getElementById('agy-custom-theme-sidebar-btn');
     if (sidebarBtn) {
-      const label = tr('sidebar.button', 'Custom Theme');
-      sidebarBtn.title = tr('sidebar.title', `${label} (Ctrl+Alt+T)`);
+      const label = 'Đổi giao diện';
+      sidebarBtn.title = `${label} (Ctrl+Alt+T)`;
       const span = sidebarBtn.querySelector('span');
       if (span) span.textContent = label;
     }
     const settingsBtn = document.getElementById('agy-custom-theme-settings-btn');
     if (settingsBtn) {
       const span = settingsBtn.querySelector('span');
-      if (span) span.textContent = tr('settings.openStudio', 'Open Custom Theme Studio');
+      if (span) span.textContent = 'Mở panel giao diện';
     }
   }
 
   function createSidebarTriggerButton() {
-    const label = tr('sidebar.button', 'Custom Theme');
+    const label = 'Đổi giao diện';
     const btn = document.createElement('button');
     btn.id = 'agy-custom-theme-sidebar-btn';
     btn.type = 'button';
-    btn.title = tr('sidebar.title', `${label} (Ctrl+Alt+T)`);
+    btn.title = `${label} (Ctrl+Alt+T)`;
     btn.className = 'w-full flex items-center gap-2.5 px-3 py-1.5 text-sm font-medium text-muted-foreground hover:text-foreground rounded-lg transition-colors cursor-pointer select-none';
     btn.style.cssText = 'text-align: left;';
     btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg><span style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(label)}</span>`;
@@ -1669,7 +1140,7 @@
     btn.type = 'button';
     btn.className = 'select-none rounded px-3 py-1.5 text-sm font-medium transition-colors cursor-pointer';
     btn.style.cssText = `background: ${activeTh.btnBg || 'rgba(15, 30, 58, 0.72)'}; color: ${activeTh.isLight ? '#0f172a' : '#f8fafc'}; border: 1px solid ${activeTh.borderColor || 'rgba(255, 255, 255, 0.25)'}; box-shadow: 0 2px 10px ${activeTh.glow || 'rgba(0, 0, 0, 0.25)'}; margin-top: 8px; margin-bottom: 8px; display: inline-flex; align-items: center; gap: 6px;`;
-    btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg><span>${escapeHtml(tr('settings.openStudio', 'Open Custom Theme Studio'))}</span>`;
+    btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg><span>${escapeHtml('Mở panel giao diện')}</span>`;
 
     targetContainer.parentNode.insertBefore(btn, targetContainer.nextSibling);
 
@@ -1740,18 +1211,16 @@
         shell.style.setProperty('--agy-hole-clip', clipVal);
         shell.dataset.agyHoleActive = '1';
         clearSideGlass(shell);
-        if (_AGY.mod.fx && typeof _AGY.mod.fx.syncHole === 'function') {
-          try { _AGY.mod.fx.syncHole(clipVal); } catch (e) {}
-        }
+        const holeVideo = document.getElementById('agy-bg-video');
+        if (holeVideo) holeVideo.style.clipPath = clipVal;
         return;
       }
     }
     window.__AGY_HOLE_EL__ = null;
     delete shell.dataset.agyHoleActive;
     shell.style.removeProperty('--agy-hole-clip');
-    if (_AGY.mod.fx && typeof _AGY.mod.fx.syncHole === 'function') {
-      try { _AGY.mod.fx.syncHole('none'); } catch (e) {}
-    }
+    const bgVideo = document.getElementById('agy-bg-video');
+    if (bgVideo) bgVideo.style.clipPath = 'none';
 
     const sideBody = shell.querySelector('[data-side-panel-body="true"]');
     if (sideBody) {
@@ -1816,14 +1285,7 @@
     if (!shell.dataset.agyTboMounted) {
       shell.dataset.agyTboMounted = '1';
       scheduleTitleBarSync();
-      const curSt = getState();
-      const curTh = getEffectiveTheme(curSt);
-      if (_AGY.mod.fx && typeof _AGY.mod.fx.sync === 'function') {
-        try { _AGY.mod.fx.sync(curSt, curTh, shell); } catch (e) {}
-      }
-      if (_AGY.mod.companion && typeof _AGY.mod.companion.sync === 'function') {
-        try { _AGY.mod.companion.sync(curSt, curTh); } catch (e) {}
-      }
+      syncVideoWallpaper();
       needsSync = true;
     }
     if (window.__AGY_LAST_GLASS__ && window.__AGY_LAST_GLASS__.url && !shell.style.getPropertyValue('--agy-l-glass-bg')) {
@@ -1859,10 +1321,6 @@
     injectSettingsModalButton();
     hookSidebarScroll();
     hookShellMetrics(forceShell);
-    syncWorkingAttribute();
-    if (_AGY.mod.companion && typeof _AGY.mod.companion.notifyDomActivity === 'function') {
-      try { _AGY.mod.companion.notifyDomActivity(); } catch (e) {}
-    }
   }
 
   function scheduleShellSync() {
@@ -1922,20 +1380,9 @@
     }
   }
 
-  function applyAutoColorScheme(isLightSystem) {
-    const st = getState();
-    if (!st.autoColorScheme) return;
-    const target = isLightSystem ? st.dayTheme : st.nightTheme;
-    if (target && THEMES[target] && st.themeName !== target) {
-      applyTheme({ themeName: target, bubbleName: target });
-    }
-  }
-
-  // Expose shared helpers on AGY before boot() so studio/fx/companion can use them
+  // Expose shared helpers on AGY before boot() so the panel module can use them
   _AGY.THEME_KEYS = THEME_KEYS;
   _AGY.DEFAULT_THEME_KEY = DEFAULT_THEME_KEY;
-  _AGY.INPUT_STYLES = INPUT_STYLES;
-  _AGY.CHECK_SVG = CHECK_SVG;
   _AGY.CONFIG_KEYS = CONFIG_KEYS;
   _AGY.escapeHtml = escapeHtml;
   _AGY.safeCssUrl = safeCssUrl;
@@ -1944,12 +1391,11 @@
   _AGY.applyTheme = applyTheme;
   _AGY.resetConfig = resetConfig;
   _AGY.compressWallpaperFile = compressWallpaperFile;
-  _AGY.compressAvatarFile = compressAvatarFile;
   _AGY.openStudio = openStudio;
   _AGY.uploadMediaFile = uploadMediaFile;
   _AGY.deleteMediaFile = deleteMediaFile;
   _AGY.resolveMediaUrl = resolveMediaUrl;
-  _AGY.resolveAssetUrl = resolveAssetUrl;
+  _AGY.removeCustomTheme = removeCustomTheme;
 
   window.__ANTIGRAVITY_APPLY_CUSTOM_THEME__ = applyTheme;
   window.__ANTIGRAVITY_REMOVE_CUSTOM_THEME__ = removeCustomTheme;
@@ -2002,21 +1448,6 @@
         }
       }
     }, { signal: sig });
-
-    // Auto Color Scheme (prefers-color-scheme: light)
-    if (typeof window.matchMedia === 'function') {
-      const mql = window.matchMedia('(prefers-color-scheme: light)');
-      if (typeof mql.addEventListener === 'function') {
-        mql.addEventListener('change', (ev) => applyAutoColorScheme(Boolean(ev.matches)), { signal: sig });
-      }
-      const initSt = getState();
-      if (initSt.autoColorScheme) {
-        const target = mql.matches ? initSt.dayTheme : initSt.nightTheme;
-        if (target && THEMES[target] && initSt.themeName !== target) {
-          applyTheme({ themeName: target, bubbleName: target });
-        }
-      }
-    }
 
     document.querySelectorAll('[data-agy-scroll-bound]').forEach((el) => delete el.dataset.agyScrollBound);
     document.querySelectorAll('[data-agy-tbo-mounted]').forEach((el) => delete el.dataset.agyTboMounted);

@@ -1,131 +1,67 @@
-# `themes/themes.json` Schema, v2.0 Config & Antigravity DOM Reference
+# Schema: `themes/themes.json` và cấu hình runtime (slim)
 
-`themes/themes.json` is a JSON object keyed by display preset name (e.g. `"WLOP Cosmic"`, `"Midnight Obsidian"`, `"Porcelain Daylight"`, `"Tokyo Neon"`, `"Matcha Zen"`). The first entry becomes the default fallback theme when no `theme_config.json` selection is stored.
+## Preset (`themes/themes.json`)
 
-## Preset Fields (`themes/themes.json`)
+Object keyed theo tên preset; preset đầu tiên là mặc định. Bản slim chỉ có 2 preset không kèm asset: `Midnight Obsidian` (tối) và `Porcelain Daylight` (sáng, `isLight: true`).
 
-| Key | Type | Required | Purpose |
-| :--- | :--- | :--- | :--- |
-| `concept` | string | Yes | Short subtitle shown in the Custom Theme Studio |
-| `primary` | hex/css color | Yes | Primary accent color (composer focus border, active highlights, accents) |
-| `secondary` | hex/css color | Yes | Secondary accent color (paired gradient highlight) |
-| `glow` | rgba string | Yes | Primary ambient glow behind active composer / bubbles |
-| `secondaryGlow` | rgba string | Yes | Secondary ambient glow |
-| `bg` | css background | Yes | User chat bubble gradient/background |
-| `frameBg` | css background | Yes | Border/frame gradient around user message / composer frame |
-| `textColor` | hex string | Yes | Foreground text inside user bubble (`#f8fafc` dark / `#0f172a` light) |
-| `borderColor` | rgba string | Yes | Subtle border color for composer & interactive cards |
-| `innerBorder` | css border | Yes | Inner border shorthand for cards/frames |
-| `clearBackdrop` | boolean | Yes | Removes heavy default opaque panels so wallpaper / pureBg breathes |
-| `overlayRgb` | `"R, G, B"` | Yes | Base RGB triplet for wallpaper tint/scrim and unified glass overlay |
-| `bgPosition` | css background-position | Optional | Focal point alignment (`"center center"`, `"center 20%"`, etc.) |
-| `pureBg` | css background | Optional | Pure-CSS multi-layer gradient used when `wallpaper` is `""` |
-| `wallpaper` | string | Yes | Relative asset path (`"assets/foo.webp"`), `data:` URI, or `""` for CSS-only |
-| `sidebarBg` | rgba string | Yes | Left navigation rail tint |
-| `sidebarBlur` | string | Optional | Passed only to offscreen pre-baked texture sampler (`syncPrebakedGlass`) — never applied as live CSS `backdrop-filter` |
-| `sidebarHoverBg` | rgba string | Yes | Hover highlight on sidebar conversation rows |
-| `sidebarEnhanceText` | boolean | Optional | Adds crisp text-shadow contrast boost on bright/detailed wallpapers |
-| `aiCardBg` | rgba string | Yes | Scrim over AI response cards & markdown panels |
-| `aiCardBorder` | rgba string | Yes | Border tint for AI response cards |
-| `headerBg` | rgba string | Yes | Top bar tint matching the L-shaped unified glass frame |
-| `headerBlur` | string | Optional | Pre-bake blur hint for top header glass |
-| `headerBorder` | rgba string | Yes | Bottom hairline border of the top bar |
-| `unifiedGlass` | boolean | Yes | Enables seamless unified L-glass spanning sidebar + top header |
-| `btnBg` | rgba string | Yes | Composer pill/button surface |
-| `inputGlassBg` | rgba string | Yes | Composer glass backdrop |
-| `inputCardBg` | css background | Yes | Composer container gradient |
-| `modalBg` | rgba string | Yes | Studio dialog surface (`rgba(..., 0.96+)` keeps text razor sharp) |
-| `modalHeaderBg` | rgba string | Yes | Studio dialog header gradient/color |
-| `cardBg` | rgba string | Yes | Theme card background inside Studio |
-| `cardSelectedBg` | rgba string | Yes | Active theme card background inside Studio |
-| `isOrnament` | boolean | Optional | True when decorative SVG flourishes (`cornerSvg` / `sticker`) are used |
-| `cornerSvg` | string | Optional | Asset path (`"assets/corner.svg"`) or `data:image/svg+xml,...` for corner badges |
-| `sticker` | string | Optional | Asset path (`"assets/ornament.svg"`) or `data:image/svg+xml,...` above composer |
-| `stickerW`, `stickerH` | number | Optional | Rendered px width & height for `sticker` |
-| `stickerTop`, `stickerRight` | number | Optional | Offset px above/right of the composer box |
-| `userAvatar` | string | Optional | Circular avatar (`assets/...` or `data:`) rendered next to `[data-testid="user-message"]` |
-| `agentAvatar` | string | Optional | Circular avatar (`assets/...` or `data:`) rendered top-left of `[data-testid="agent-response"]` |
-| `isLight` | boolean | Optional | Enables Light Mode Glass typography (`#0f172a` ink, frosted light pills, dark window controls) |
-| `uiTextColor`, `uiMutedColor` | css color | Optional | Override header/sidebar/body primary and muted ink (defaults adapt to `isLight`) |
-| `pillBg`, `pillHoverBg`, `pillTextColor`, `pillBorder` | css color | Optional | Custom styling for composer strip pills (`No Project`, `Local Checkout`, branch trigger) |
+Trường màu được core dùng (mọi trường đều tùy chọn, core có fallback):
 
-## Persisted Runtime Config (`theme_config.json` / `.agytheme.json` Packs)
+| Trường | Ý nghĩa |
+| --- | --- |
+| `concept` | Mô tả ngắn |
+| `isLight` | Preset sáng (đổi màu chữ/pill mặc định) |
+| `primary`, `secondary` | Màu nhấn |
+| `glow`, `secondaryGlow` | Quầng sáng nền |
+| `bg`, `frameBg` | Gradient khung bubble/composer |
+| `textColor`, `uiTextColor`, `uiMutedColor` | Màu chữ |
+| `borderColor`, `innerBorder` | Viền |
+| `clearBackdrop`, `overlayRgb`, `bgPosition`, `pureBg` | Lớp phủ và nền khi không có ảnh |
+| `sidebarBg`, `sidebarHoverBg`, `sidebarEnhanceText` | Sidebar |
+| `aiCardBg`, `aiCardBorder` | Thẻ trả lời của agent + side panel |
+| `headerBg`, `headerBorder`, `unifiedGlass` | Titlebar và kính hợp nhất header/sidebar |
+| `btnBg`, `inputGlassBg`, `inputCardBg` | Nút và ô nhập |
+| `modalBg`, `modalHeaderBg`, `cardBg`, `cardSelectedBg` | Modal/panel |
+| `pillBg`, `pillHoverBg`, `pillTextColor`, `pillBorder` | Pill trong composer |
+| `wallpaper` | Đường dẫn tương đối trong `themes/` hoặc URL/data URI; build sẽ nhúng file local thành data URI. Bản slim để trống |
 
-All v1 keys remain 100% backward compatible (`themeName`, `bubbleName`, `inputStyle`, `dimming`, `wpEnabled`, `customWp`, `userAvatar`, `agentAvatar`, `glassBlur`, `avatarSize`, `avatarRadius`).
+Giá trị màu đưa vào CSS phải là màu/gradient hợp lệ; palette tự động được core lọc qua `sanitizePalette` (chặn `;{}<>`, `url(`, `expression(`, `@import`).
 
-v2.0 adds opt-in keys (all safe defaults = OFF / empty):
+## Cấu hình runtime (`theme_config.json` + localStorage)
 
-| Key | Type | Default | Purpose |
-| :--- | :--- | :--- | :--- |
-| `language` | `"en" \| "vi"` | `"en"` | Bilingual Studio, Sidebar, FX & Companion UI language (`localStorage`: `agy_language_v4`; live header `EN \| VI` switcher; CLI `--lang vi` / `AGY_LANG=vi`) |
-| `customPalette` | `object \| null` | `null` | Auto-Match Colors token overrides merged over the active preset |
-| `customVideo` | string | `""` | Filename stored in gitignored `user_media/` served by daemon Range server |
-| `ambientFx` | string | `"off"` | `"off"`, `"stardust"`, `"sakura"`, `"snow"`, `"cyber_rain"`, or `"aurora"` |
-| `ambientDensity` | string | `"medium"` | `"low"` (24), `"medium"` (45), or `"high"` (72) particle cap |
-| `composerAura` | boolean | `false` | Gentle >= 2.6s breathing aura on `.surface-composer[data-agy-working="1"]` |
-| `typingSparks` | boolean | `false` | Pooled (<= 24) subtle keypress sparks inside `.surface-composer` |
-| `companionEnabled` | boolean | `false` | Enables reactive Agent Companion (`false` = 0 DOM nodes, 0 timers) |
-| `companionPreset` | string | `"astro_cat"` | Illustrated Anime 2D packs (`"lumina_chibi"`, `"kitsune_miko"`, `"astral_neko"`), Cel-Shaded Chibi SVGs (`"astro_cat"`, `"cyber_fox"`, `"cosmic_wisp"`), `"builder"` (Cel-Shaded Chibi SVG Builder), or `"custom"` |
-| `companionChar` | `object` | `{ name: "Mochi", body: "cat", ... }` | Parametric Cel-Shaded Chibi SVG Builder config (`128x128` viewBox with state-driven expressions, `localStorage`: `agy_companion_char_v4`, exportable in `.agytheme.json`); see schema below |
-| `companionDock` | string | `"composer"` | `"composer"` (anchored above composer) or `"corner"` (draggable fixed) |
-| `companionSize` | number | `68` | Companion width/height in px (`44`–`128`) |
-| `companionQuips` | boolean | `true` | Shows brief speech bubbles on click/poke or task completion |
-| `companionCustom` | object | `{ idle: "", working: "", done: "" }` | Data URLs or `user_media/` filenames for custom companion sprites |
-| `chatFont` | string | `""` | Optional chat font family override |
-| `chatFontSize` | number | `0` | Optional chat font size override (`13`–`17` px, `0` = default) |
-| `bubbleRadius` | number | `0` | Optional bubble border radius (`6`–`20` px, `0` = default) |
-| `autoColorScheme` | boolean | `false` | Automatically switches between `dayTheme` and `nightTheme` via `prefers-color-scheme` |
-| `dayTheme`, `nightTheme` | string | `"Porcelain Daylight"` / `"WLOP Cosmic"` | Paired presets used when `autoColorScheme` is `true` |
+Daemon chỉ persist các khóa sau; khóa lạ (kể cả của bản v2) bị bỏ qua khi đọc/ghi:
 
-### `companionChar` Schema (Cel-Shaded Chibi SVG Builder)
+| Khóa | Kiểu | Mặc định | Ghi chú |
+| --- | --- | --- | --- |
+| `themeName` | string | preset đầu tiên | Tên không tồn tại → fallback preset tối |
+| `dimming` | number 15–92 | 69 | Độ tối nền (%) |
+| `wpEnabled` | boolean | true | Bật/tắt hình nền |
+| `customWp` | string | `""` | Data URI ảnh nền đã nén |
+| `glassBlur` | number 0–16 | 3 | Blur kính (px) |
+| `glassOpacity` | number 20–100 | 100 | Độ đậm panel (%), áp bằng `color-mix` |
+| `customPalette` | object/null | null | Palette trích từ ảnh, cùng trường màu như preset |
+| `customVideo` | string | `""` | Tên file video trong `user_media/` |
+| `autoPalette` | boolean | false | Tự trích màu khi đổi ảnh |
 
-Used when `companionPreset` is `"builder"`. Renders a `128x128` Cel-Shaded Chibi SVG with state-driven expression groups (`.agy-expr-default`, `.agy-expr-working`, `.agy-expr-done`, `.agy-expr-sleeping`, `.agy-expr-poke`, `.agy-pet-paws`, `.agy-pet-sparkles`, `.agy-pet-sleep-bubble`) and Disney Squash & Stretch CSS animations. Persisted in `theme_config.json`, `localStorage` (`agy_companion_char_v4`), and `.agytheme.json` Theme Packs.
+localStorage dùng cùng khóa logic với tiền tố `agy_*_v3/v4/v5` trong `engine/core.js`. "Khôi phục mặc định" xóa cả khóa hiện tại lẫn khóa legacy của bản v2.
 
-| Field | Type | Allowed Values / Notes |
-| :--- | :--- | :--- |
-| `name` | string | Character display name (up to 24 chars, e.g. `"Mochi"`) |
-| `body` | string | `"cat"`, `"fox"`, `"bunny"`, `"bot"`, `"ghost"`, `"slime"` |
-| `ears` | string | `"none"`, `"pointy"`, `"round"`, `"floppy"`, `"antenna"`, `"horns"` |
-| `eyes` | string | `"sparkle"`, `"happy"`, `"chill"`, `"visor"`, `"star"`, `"sleepy"` |
-| `mouth` | string | `"smile"`, `"cat"`, `"open"`, `"smirk"`, `"none"` |
-| `accessory` | string | `"none"`, `"headphones"`, `"halo"`, `"crown"`, `"glasses"`, `"bow"`, `"cap"` |
-| `bodyColor` | hex string | Primary character body fill color |
-| `accentColor` | hex string \| `""` | Accent fill/trim (`""` = Auto Theme primary color) |
-| `cheekColor` | hex string | Cheek blush tint |
-| `customQuips` | string | Optional custom poke quips separated by `\|` or newlines (falls back to localized EN/VI quips when empty) |
+## Build
 
-## Multi-Module Bundling (`scripts/build_payload.mjs` & `scripts/build_payload.py`)
+`node scripts/build_payload.mjs [--themes <path>] [--out <path>] [--engine-dir <dir>] [--no-minify]`
 
-Both builders emit an identical single-IIFE `dist/theme_payload.js` wrapping 7 modules in exact order:
-1. `const THEMES = <compact JSON>;` and `const AGY = { THEMES, mod: {} };`
-2. `engine/i18n.js` -> `AGY.mod.i18n` (+ `AGY.t`, `AGY.getLang`, `AGY.setLang`)
-3. `engine/palette.js` -> `AGY.mod.palette`
-4. `engine/char_builder.js` -> `AGY.mod.charBuilder`
-5. `engine/fx_ambient.js` -> `AGY.mod.fx`
-6. `engine/companion.js` -> `AGY.mod.companion`
-7. `engine/studio.js` -> `AGY.mod.studio`
-8. `engine/core.js` -> orchestrator & boot lifecycle
+- Đọc `themes/themes.json`, nhúng `wallpaper` local thành data URI nếu có.
+- Gộp `engine/palette.js`, `engine/studio.js`, `engine/core.js` theo thứ tự vào một IIFE với `const THEMES = {...}` và `const AGY = { THEMES, mod: {} }`.
+- Minify an toàn: bỏ comment/dòng trống ngoài string/template literal.
 
-Asset resolution rules:
-- Values under `wallpaper`, `sticker`, `cornerSvg`, `userAvatar`, and `agentAvatar` pointing to relative paths (under `themes/`) are inlined into `data:` URIs.
-- `.svg` files become URL-encoded `data:image/svg+xml,...`.
-- `build_payload.mjs` (pure Node.js >= 22) embeds raster assets directly as base64 `data:<mime>;base64,...`.
-- `build_payload.py` additionally resizes rasters >`2560px` (`256px` for avatars) to WebP (`quality=88`) when Pillow is installed.
-- Leave `wallpaper` as `""` and supply `pureBg` for zero-image gradient presets.
+## Media server (daemon)
 
-## Loopback Media Server (`daemon/theme_daemon.js`)
+Loopback `127.0.0.1`, token qua query `?t=` hoặc header `X-Agy-Token`:
 
-- Binds exclusively to `127.0.0.1` on ephemeral port `0` with a per-session 192-bit random hex token injected as `window.__AGY_MEDIA_API__ = { baseUrl, token }`.
-- Endpoints:
-  - `POST /upload?t=<token>&name=<safeName>` — 50 MB cap, strict `/^[a-zA-Z0-9._-]{1,120}$/` filename validation, allowlisted extensions (`.mp4`, `.webm`, `.webp`, `.gif`, `.png`, `.jpg`, `.jpeg`).
-  - `GET /media/<filename>?t=<token>` — supports `HTTP 206 Partial Content` (`Range: bytes=start-end`) for smooth `<video>` looping/seeking.
-  - `DELETE /media/<filename>?t=<token>` — deletes user-uploaded media from gitignored `user_media/`.
-  - `GET` / `HEAD /assets/companions/<pack>/<pose>.(webp|png|gif)?t=<token>` — read-only route serving bundled Anime Chibi companion sprite packs (`lumina_chibi`, `kitsune_miko`, `astral_neko` with `idle`/`working`/`done`/`sleeping` WebP poses) from `<repo>/assets/`. Enforces strict regex `/^companions\/[a-z0-9_-]{1,40}\/[a-z0-9_-]{1,40}\.(webp|png|gif)$/`, path confinement, `Cache-Control: private, max-age=86400`, `X-Content-Type-Options: nosniff`, and rejects `POST`/`DELETE` (`405 Method Not Allowed`). Resolved client-side via `AGY.resolveAssetUrl(relPath)`.
+- `POST /upload?name=<file>` — tải media (mp4/webm/webp/gif/png/jpg/jpeg, tối đa 50 MB) vào `user_media/`.
+- `GET|HEAD /media/<file>` — phục vụ file, hỗ trợ HTTP Range cho video.
+- `DELETE /media/<file>` — xóa file.
 
-## Antigravity UI Targets Handled by `engine/`
+Tên file phải khớp `^[a-zA-Z0-9._-]{1,120}$`, không traversal, symlink trỏ ra ngoài `user_media/` bị chặn.
 
-- **Root Shell:** `.agy-shell` receives wallpaper/pureBg framing with `data-agy-hole-active="1"` + `clip-path: polygon(evenodd, ...)` whenever Antigravity opens the split embedded browser (`body[data-has-browser-hole="true"]`). FX canvas, Aurora, and `<video>` mirror `--agy-hole-clip`.
-- **Pre-baked Glass:** Offscreen canvas generates blurred sidebar/header strips only when theme/wallpaper/dimensions change, avoiding per-frame `backdrop-filter: blur(...)` scroll jank.
-- **Composer Top Strip Pills:** `[data-testid="project-selector-trigger"]`, `[aria-label="Select Environment"]`, `[data-testid="branch-pill-trigger"]` adapt cleanly between Dark and Light Glass modes.
-- **Resilient Studio Entry:** Sidebar trigger `#agy-custom-theme-sidebar-btn` mounts right before `[data-testid="settings-button"]` (with fallbacks to `[data-testid="sidebar-navigation-items"]` and legacy labels) plus global shortcut **`Ctrl+Alt+T`** (`Cmd+Option+T` on macOS).
-- **Live AI State Detection:** `[data-testid="input-cancel-button"]` and `[data-testid="status-loading-spinner"]` drive Agent Companion (`working` -> `done` -> `idle` -> `sleeping`) and `.surface-composer[data-agy-working="1"]`.
+## DOM targets chính
+
+`.agy-shell`, `.bg-sidebar`, `[data-testid="settings-button"]`, `[data-testid="agent-response"]`, `.agy-user-bubble-frame`, `.surface-composer`, `[data-side-panel-body="true"]`, `[class*="@container/titlebar"]`, `.settings-modal-container`. Hàm global: `window.__ANTIGRAVITY_OPEN_THEME_MODAL__`, `window.__ANTIGRAVITY_REMOVE_CUSTOM_THEME__`, `window.__ANTIGRAVITY_GET_THEME_STATE__`, `window.__ANTIGRAVITY_APPLY_CUSTOM_THEME__`.

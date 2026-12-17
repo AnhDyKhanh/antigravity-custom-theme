@@ -2,10 +2,13 @@
 'use strict';
 
 /**
- * Cleanly uninstalls Antigravity Custom Theme across Windows, macOS, and Linux:
- * 1. Removes OS auto-start registration (Startup .lnk / LaunchAgent / systemd unit).
+ * Cleanly uninstalls Antigravity Custom Theme (slim, Windows-first):
+ * 1. Removes OS auto-start registration (Startup .lnk; also legacy LaunchAgent/systemd).
  * 2. Stops the running theme_daemon.js process and deletes daemon.pid / silent-start.vbs.
  * 3. Calls window.__ANTIGRAVITY_REMOVE_CUSTOM_THEME__() on open CDP targets.
+ * Note: the --remote-debugging-port=0 flag added to Antigravity shortcuts at
+ * install time is left in place (it may have been there before); remove it
+ * manually from the shortcut properties if you no longer want CDP enabled.
  */
 
 const fs = require('fs');
@@ -44,19 +47,40 @@ function resolvePortFile() {
     return candidates.find((p) => fs.existsSync(p)) || candidates[0];
 }
 
+function isDaemonProcess(pid) {
+    try {
+        if (process.platform === 'win32') {
+            const out = execSync(
+                `powershell.exe -NoProfile -Command "(Get-CimInstance Win32_Process -Filter 'ProcessId=${pid}').CommandLine"`,
+                { encoding: 'utf8', timeout: 8000, stdio: ['ignore', 'pipe', 'ignore'] }
+            );
+            return out.includes('theme_daemon.js');
+        }
+        if (process.platform === 'linux') {
+            return fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').includes('theme_daemon.js');
+        }
+        const out = execSync(`ps -p ${pid} -o args=`, { encoding: 'utf8', timeout: 4000 });
+        return out.includes('theme_daemon.js');
+    } catch (_) {
+        return false;
+    }
+}
+
 function stopDaemon() {
     if (!fs.existsSync(PID_FILE)) {
         console.log('[uninstall] No active daemon.pid found.');
         return;
     }
     const pid = parseInt(fs.readFileSync(PID_FILE, 'utf8').trim(), 10);
-    if (pid) {
+    if (pid && isDaemonProcess(pid)) {
         try {
             process.kill(pid, 'SIGTERM');
             console.log(`[uninstall] Stopped daemon PID ${pid}.`);
         } catch (_) {
             console.log(`[uninstall] Daemon PID ${pid} already exited.`);
         }
+    } else if (pid) {
+        console.log(`[uninstall] daemon.pid PID ${pid} is not the theme daemon; leaving it alone.`);
     }
     try {
         fs.unlinkSync(PID_FILE);
@@ -203,6 +227,9 @@ async function main() {
     stopDaemon();
     await clearOpenPages();
     console.log('[uninstall] Done. Antigravity theme removed.');
+    if (process.platform === 'win32') {
+        console.log('[uninstall] Note: Antigravity shortcuts still carry --remote-debugging-port=0; remove it in shortcut Properties > Target if unwanted.');
+    }
 }
 
 main();

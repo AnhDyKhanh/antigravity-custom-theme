@@ -2,12 +2,11 @@
 'use strict';
 
 /**
- * Antigravity Custom Theme Daemon v2.0 (Windows / macOS / Linux)
+ * Antigravity Custom Theme Daemon (slim, Windows-first)
  * - Connects to Antigravity CDP (DevToolsActivePort), injects dist/theme_payload.js,
  *   persists user theme preferences in theme_config.json, and hot-reloads on rebuild.
  * - Serves local user-uploaded media (mp4/webm/webp/gif/png/jpg) from <repo>/user_media/
- *   and read-only Anime Chibi companion assets from <repo>/assets/ over a loopback-only
- *   (127.0.0.1:0) tokenized HTTP Range server.
+ *   over a loopback-only (127.0.0.1:0) tokenized HTTP Range server.
  */
 
 const crypto = require('crypto');
@@ -22,13 +21,17 @@ const CONFIG_FILE = process.env.AGY_CONFIG_PATH || path.join(ROOT_DIR, 'theme_co
 const DIST_DIR = path.join(ROOT_DIR, 'dist');
 const PAYLOAD_PATH = path.join(DIST_DIR, 'theme_payload.js');
 const MEDIA_DIR = path.join(ROOT_DIR, 'user_media');
-const ASSETS_DIR = path.join(ROOT_DIR, 'assets');
 const LOG_FILE = path.join(ROOT_DIR, 'daemon.log');
 const DEFAULT_CONFIG = {};
 
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024; // 50 MB hard cap
 const SAFE_FILENAME_RE = /^[a-zA-Z0-9._-]{1,120}$/;
-const SAFE_ASSET_SUBPATH_RE = /^companions\/[a-z0-9_-]{1,40}\/[a-z0-9_-]{1,40}\.(webp|png|gif)$/;
+// Only these keys may be persisted from the page binding; anything else a
+// page script sends is dropped instead of being merged into theme_config.json.
+const CONFIG_STRING_KEYS = new Set(['themeName', 'customWp', 'customVideo']);
+const CONFIG_NUMBER_KEYS = new Set(['dimming', 'glassBlur', 'glassOpacity']);
+const CONFIG_BOOL_KEYS = new Set(['wpEnabled', 'autoPalette']);
+const MAX_CONFIG_BYTES = 10 * 1024 * 1024;
 const LOOPBACK_ORIGIN_RE = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i;
 
 const MEDIA_MIME_MAP = {
@@ -139,12 +142,21 @@ function parseByteRange(rangeHeader, totalSize) {
 
 /**
  * Create the loopback-only tokenized HTTP media server (not yet listening).
- * Supports GET/HEAD with HTTP 206 Range, POST /upload (<=50 MB), DELETE /media/<name>,
- * and read-only GET/HEAD /assets/companions/<pack>/<pose>.(webp|png|gif).
+ * Supports GET/HEAD with HTTP 206 Range, POST /upload (<=50 MB), DELETE /media/<name>.
  */
+// Resolve symlinks so a link planted inside user_media cannot read/delete outside it.
+function realPathInside(dir, filePath) {
+    try {
+        const realDir = fs.realpathSync(dir);
+        const realFile = fs.realpathSync(filePath);
+        return realFile.startsWith(realDir + path.sep) ? realFile : null;
+    } catch (_) {
+        return null;
+    }
+}
+
 function createMediaServer(mediaDir = MEDIA_DIR, options = {}) {
     const resolvedMediaDir = path.resolve(mediaDir);
-    const resolvedAssetsDir = path.resolve(options.assetsDir || ASSETS_DIR);
     const token = options.token || crypto.randomBytes(24).toString('hex');
     const maxUploadBytes = Number.isFinite(options.maxUploadBytes) ? options.maxUploadBytes : MAX_UPLOAD_BYTES;
     const logger = typeof options.log === 'function' ? options.log : () => {};
@@ -285,6 +297,9 @@ function createMediaServer(mediaDir = MEDIA_DIR, options = {}) {
                     return;
                 }
                 try {
+                    if (fs.existsSync(targetPath) && fs.lstatSync(targetPath).isSymbolicLink()) {
+                        fs.unlinkSync(targetPath);
+                    }
                     fs.renameSync(tmpPath, targetPath);
                     sendJson(res, 200, {
                         ok: true,
@@ -326,6 +341,10 @@ function createMediaServer(mediaDir = MEDIA_DIR, options = {}) {
 
             const filePath = path.resolve(resolvedMediaDir, filename);
             if (!filePath.startsWith(resolvedMediaDir + path.sep)) {
+                sendJson(res, 403, { ok: false, error: 'Forbidden path' });
+                return;
+            }
+            if (fs.existsSync(filePath) && !realPathInside(resolvedMediaDir, filePath)) {
                 sendJson(res, 403, { ok: false, error: 'Forbidden path' });
                 return;
             }
@@ -417,70 +436,22 @@ function createMediaServer(mediaDir = MEDIA_DIR, options = {}) {
             }
         }
 
-        // Read-only GET / HEAD /assets/<subpath> (Anime Chibi companion packs)
-        if (rawPath.startsWith('/assets/')) {
-            if (req.method !== 'GET' && req.method !== 'HEAD') {
-                res.setHeader('Allow', 'GET, HEAD');
-                sendJson(res, 405, { ok: false, error: 'Method not allowed' });
-                return;
-            }
-
-            const subpath = rawPath.slice('/assets/'.length);
-            if (!SAFE_ASSET_SUBPATH_RE.test(subpath)) {
-                sendJson(res, 400, { ok: false, error: 'Invalid asset path' });
-                return;
-            }
-
-            const filePath = path.resolve(resolvedAssetsDir, subpath);
-            if (!filePath.startsWith(resolvedAssetsDir + path.sep)) {
-                sendJson(res, 403, { ok: false, error: 'Forbidden path' });
-                return;
-            }
-
-            fs.stat(filePath, (err, stat) => {
-                if (err || !stat.isFile()) {
-                    sendJson(res, 404, { ok: false, error: 'Asset not found' });
-                    return;
-                }
-
-                const ext = path.extname(subpath).toLowerCase();
-                const contentType = MEDIA_MIME_MAP[ext] || 'application/octet-stream';
-                res.writeHead(200, {
-                    'Content-Type': contentType,
-                    'Content-Length': stat.size,
-                    'Cache-Control': 'private, max-age=86400',
-                    'X-Content-Type-Options': 'nosniff',
-                });
-                if (req.method === 'HEAD') {
-                    res.end();
-                    return;
-                }
-                const stream = fs.createReadStream(filePath);
-                stream.on('error', () => {
-                    if (!res.headersSent) res.writeHead(500);
-                    res.end();
-                });
-                stream.pipe(res);
-            });
-            return;
-        }
-
         sendJson(res, 404, { ok: false, error: 'Not found' });
     });
 
-    return { server, token, mediaDir: resolvedMediaDir, assetsDir: resolvedAssetsDir };
+    return { server, token, mediaDir: resolvedMediaDir };
 }
 
 function startMediaServer(mediaDir = MEDIA_DIR, options = {}) {
     return new Promise((resolve, reject) => {
-        const { server, token, mediaDir: resolvedDir, assetsDir: resolvedAssetsDir } = createMediaServer(mediaDir, options);
+        const { server, token, mediaDir: resolvedDir } = createMediaServer(mediaDir, options);
         server.once('error', reject);
         server.listen(0, '127.0.0.1', () => {
             server.removeListener('error', reject);
             const addr = server.address();
             const port = addr && typeof addr === 'object' ? addr.port : 0;
             const baseUrl = `http://127.0.0.1:${port}`;
-            resolve({ server, port, baseUrl, token, mediaDir: resolvedDir, assetsDir: resolvedAssetsDir });
+            resolve({ server, port, baseUrl, token, mediaDir: resolvedDir });
         });
     });
 }
@@ -559,12 +530,30 @@ function removePidLock() {
     } catch (_) {}
 }
 
+function sanitizeConfig(input) {
+    const out = {};
+    if (!input || typeof input !== 'object' || Array.isArray(input)) return out;
+    for (const [key, value] of Object.entries(input)) {
+        if (CONFIG_STRING_KEYS.has(key) && typeof value === 'string') {
+            out[key] = value;
+        } else if (CONFIG_NUMBER_KEYS.has(key) && Number.isFinite(Number(value))) {
+            out[key] = Number(value);
+        } else if (CONFIG_BOOL_KEYS.has(key) && typeof value === 'boolean') {
+            out[key] = value;
+        } else if (key === 'customPalette' && (value === null ||
+            (typeof value === 'object' && !Array.isArray(value)))) {
+            out[key] = value;
+        }
+    }
+    return out;
+}
+
 function readConfig() {
     try {
         if (fs.existsSync(CONFIG_FILE)) {
             const parsed = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
             if (parsed && typeof parsed === 'object') {
-                return { ...DEFAULT_CONFIG, ...parsed };
+                return { ...DEFAULT_CONFIG, ...sanitizeConfig(parsed) };
             }
         }
     } catch (err) {
@@ -575,8 +564,13 @@ function readConfig() {
 
 function saveConfig(next) {
     try {
-        const merged = { ...readConfig(), ...next };
-        fs.writeFileSync(CONFIG_FILE, JSON.stringify(merged, null, 2), 'utf8');
+        const merged = { ...readConfig(), ...sanitizeConfig(next) };
+        const serialized = JSON.stringify(merged, null, 2);
+        if (Buffer.byteLength(serialized, 'utf8') > MAX_CONFIG_BYTES) {
+            log('Refusing to save theme_config.json: config exceeds size cap.');
+            return null;
+        }
+        fs.writeFileSync(CONFIG_FILE, serialized, 'utf8');
         return merged;
     } catch (err) {
         log(`Failed saving theme_config.json: ${err.message}`);
@@ -626,6 +620,7 @@ function fetchJson(url) {
             let body = '';
             res.on('data', (chunk) => {
                 body += chunk;
+                if (body.length > 1024 * 1024) req.destroy(new Error('Response too large'));
             });
             res.on('end', () => {
                 try {
@@ -888,8 +883,6 @@ module.exports = {
     startMediaServer,
     isValidMediaFilename,
     isAllowedMediaExt,
-    ASSETS_DIR,
-    SAFE_ASSET_SUBPATH_RE,
     MEDIA_MIME_MAP,
     MAX_UPLOAD_BYTES,
 };
