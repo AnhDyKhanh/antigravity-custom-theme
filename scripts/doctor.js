@@ -20,7 +20,7 @@ const PID_FILE = path.join(ROOT_DIR, 'daemon.pid');
 const LOG_FILE = path.join(ROOT_DIR, 'daemon.log');
 const CONFIG_FILE = process.env.AGY_CONFIG_PATH || path.join(ROOT_DIR, 'theme_config.json');
 const CONFIG_KEYS = new Set([
-    'themeName', 'dimming', 'wpEnabled', 'customWp', 'glassBlur',
+    'themeEnabled', 'themeName', 'dimming', 'wpEnabled', 'customWp', 'glassBlur',
     'glassOpacity', 'customPalette', 'customVideo', 'autoPalette',
 ]);
 

@@ -21,6 +21,7 @@ Thứ tự module trong payload: `palette.js` → `studio.js` → `core.js`. Cá
 
 ## Panel
 
+- Công tắc tổng "Bật giao diện tùy chỉnh": tắt/bật toàn bộ lớp theme ngay lập tức mà vẫn giữ cấu hình hiện tại (preset, ảnh/video, slider).
 - Preset tối/sáng, bật/tắt hình nền.
 - Chọn/xóa ảnh nền (nén tối đa 2560px WebP trước khi lưu), chọn/xóa video nền (tải lên `user_media/` qua media server, tối đa 50 MB).
 - Slider: độ tối nền 15–92%, blur kính 0–16px, độ đậm panel (glass) 20–100%.
@@ -34,7 +35,7 @@ Blur là blur "nướng sẵn" trên canvas cho vùng header/sidebar, không dù
 - Media server chỉ bind `127.0.0.1` cổng ngẫu nhiên, yêu cầu token ngẫu nhiên 48 ký tự hex (so khớp timing-safe), CORS chỉ cho origin loopback.
 - Tên file media phải khớp allowlist ký tự + đuôi file; chặn path traversal và symlink trỏ ra ngoài `user_media/`.
 - Upload giới hạn 50 MB, ghi file tạm rồi rename.
-- Cấu hình từ trang (`agySaveThemeConfig`) chỉ được ghi các khóa hợp lệ (`themeName`, `dimming`, `wpEnabled`, `customWp`, `glassBlur`, `glassOpacity`, `customPalette`, `customVideo`, `autoPalette`), tối đa 10 MB.
+- Cấu hình từ trang (`agySaveThemeConfig`) chỉ được ghi các khóa hợp lệ (`themeEnabled`, `themeName`, `dimming`, `wpEnabled`, `customWp`, `glassBlur`, `glassOpacity`, `customPalette`, `customVideo`, `autoPalette`), tối đa 10 MB.
 - Daemon kết nối CDP qua `DevToolsActivePort`, chỉ inject vào page target của Antigravity, tự inject lại khi điều hướng hoặc payload thay đổi. Khi Antigravity chưa mở, daemon theo dõi thư mục chứa `DevToolsActivePort` bằng `fs.watch` để inject ngay khi app mở, kèm quét dự phòng 30 giây; khi app đang mở, quét 2 giây để bắt cửa sổ mới.
 - Không gọi mạng ra ngoài; mọi kết nối đều loopback.
 

@@ -98,6 +98,10 @@
         <button type="button" class="agy-btn" id="agy-panel-close" aria-label="Đóng">✕</button>
       </div>
 
+      <div class="agy-row">
+        <label for="agy-theme-enabled">Bật giao diện tùy chỉnh</label>
+        <input id="agy-theme-enabled" type="checkbox" ${st.themeEnabled ? 'checked' : ''}>
+      </div>
       <div class="agy-row"><label>Preset</label><span>${presetBtns}</span></div>
       <div class="agy-row">
         <label for="agy-wp-toggle">Bật hình nền</label>
@@ -164,6 +168,7 @@
     };
 
     on('#agy-panel-close', 'click', close);
+    on('#agy-theme-enabled', 'change', (e) => AGY.applyTheme({ themeEnabled: e.target.checked }));
     dialog.querySelectorAll('.agy-preset').forEach((btn) => {
       btn.addEventListener('click', () => {
         AGY.applyTheme({ themeName: btn.dataset.name });
@@ -282,6 +287,8 @@
     setVal('agy-dim-slider', st.dimming, '%');
     setVal('agy-blur-slider', st.glassBlur, 'px');
     setVal('agy-glass-slider', st.glassOpacity, '%');
+    const te = dialog.querySelector('#agy-theme-enabled');
+    if (te) te.checked = Boolean(st.themeEnabled);
     const wp = dialog.querySelector('#agy-wp-toggle');
     if (wp) wp.checked = Boolean(st.wpEnabled);
     const ap = dialog.querySelector('#agy-auto-palette');

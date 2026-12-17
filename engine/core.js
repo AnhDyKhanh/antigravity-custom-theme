@@ -4,6 +4,7 @@
   const THEME_KEYS = Object.keys(THEMES);
   const DEFAULT_THEME_KEY = THEME_KEYS[0] || 'Default';
 
+  const STORAGE_THEME_ENABLED = 'agy_theme_enabled_v1';
   const STORAGE_THEME = 'agy_theme_v3';
   const STORAGE_DIMMING = 'agy_dimming_v3';
   const STORAGE_WP_ENABLED = 'agy_wp_enabled_v3';
@@ -15,9 +16,9 @@
   const STORAGE_AUTO_PALETTE = 'agy_auto_palette_v5';
 
   const ALL_STORAGE_KEYS = [
-    STORAGE_THEME, STORAGE_DIMMING, STORAGE_WP_ENABLED, STORAGE_CUSTOM_WP,
-    STORAGE_GLASS_BLUR, STORAGE_GLASS_OPACITY, STORAGE_CUSTOM_PALETTE,
-    STORAGE_CUSTOM_VIDEO, STORAGE_AUTO_PALETTE
+    STORAGE_THEME_ENABLED, STORAGE_THEME, STORAGE_DIMMING, STORAGE_WP_ENABLED,
+    STORAGE_CUSTOM_WP, STORAGE_GLASS_BLUR, STORAGE_GLASS_OPACITY,
+    STORAGE_CUSTOM_PALETTE, STORAGE_CUSTOM_VIDEO, STORAGE_AUTO_PALETTE
   ];
 
   // Keys written by the pre-slim (v2) build; removed on reset so restore is complete.
@@ -44,8 +45,8 @@
   ];
 
   const CONFIG_KEYS = [
-    'themeName', 'dimming', 'wpEnabled', 'customWp', 'glassBlur', 'glassOpacity',
-    'customPalette', 'customVideo', 'autoPalette'
+    'themeEnabled', 'themeName', 'dimming', 'wpEnabled', 'customWp', 'glassBlur',
+    'glassOpacity', 'customPalette', 'customVideo', 'autoPalette'
   ];
 
   function escapeHtml(str) {
@@ -124,6 +125,7 @@
   function getState() {
     const init = window.__AGY_INITIAL_CONFIG__ || {};
     return normalizeState({
+      themeEnabled: readBool(STORAGE_THEME_ENABLED, init.themeEnabled, true),
       themeName: localStorage.getItem(STORAGE_THEME) || init.themeName,
       dimming: localStorage.getItem(STORAGE_DIMMING) ?? init.dimming,
       wpEnabled: readBool(STORAGE_WP_ENABLED, init.wpEnabled, true),
@@ -139,6 +141,7 @@
   function normalizeState(raw) {
     const r = (raw && typeof raw === 'object') ? raw : {};
     return {
+      themeEnabled: r.themeEnabled !== undefined ? Boolean(r.themeEnabled) : true,
       // Unknown/removed preset names (e.g. from the v2 build) fall back to the dark preset.
       themeName: resolveThemeKey(r.themeName, DEFAULT_THEME_KEY),
       dimming: clampInt(r.dimming, 15, 92, 69),
@@ -313,6 +316,7 @@
   function persistState(st, overrides) {
     window.__AGY_INITIAL_CONFIG__ = { ...st };
     try {
+      localStorage.setItem(STORAGE_THEME_ENABLED, String(st.themeEnabled));
       localStorage.setItem(STORAGE_THEME, st.themeName);
       localStorage.setItem(STORAGE_DIMMING, String(st.dimming));
       localStorage.setItem(STORAGE_WP_ENABLED, String(st.wpEnabled));
@@ -342,6 +346,7 @@
       ALL_STORAGE_KEYS.concat(LEGACY_STORAGE_KEYS).forEach((k) => localStorage.removeItem(k));
     } catch (e) {}
     return applyTheme({
+      themeEnabled: true,
       themeName: DEFAULT_THEME_KEY,
       dimming: 69,
       wpEnabled: true,
@@ -354,9 +359,61 @@
     });
   }
 
+  function clearThemeLayers() {
+    clearTitleBarTimers();
+    if (window.__AGY_SHELL_RAF__) {
+      cancelAnimationFrame(window.__AGY_SHELL_RAF__);
+      window.__AGY_SHELL_RAF__ = 0;
+    }
+    if (window.__AGY_SIDE_SETTLE_TIMER__) {
+      clearTimeout(window.__AGY_SIDE_SETTLE_TIMER__);
+      window.__AGY_SIDE_SETTLE_TIMER__ = 0;
+    }
+    if (window.__AGY_SHELL_RO__) {
+      try { window.__AGY_SHELL_RO__.disconnect(); } catch (e) {}
+      window.__AGY_SHELL_RO__ = null;
+    }
+    window.__AGY_LAST_GLASS__ = null;
+    window.__AGY_HOLE_EL__ = null;
+    window.__AGY_SIDE_EL__ = null;
+    window.__AGY_SIDE_WRAP_EL__ = null;
+    window.__AGY_SIDEBAR_PANE_EL__ = null;
+    activeVideoUrl = '';
+    ['antigravity-ho-ly-chibi-theme', 'antigravity-custom-theme-active', 'agy-bg-video'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.remove();
+    });
+    const shell = document.querySelector('.agy-shell');
+    if (shell) {
+      delete shell.dataset.agyHoleActive;
+      delete shell.dataset.agySideGlass;
+      delete shell.dataset.agyTboMounted;
+      [
+        '--agy-hole-clip', '--agy-l-glass-bg', '--agy-sidebar-w', '--agy-hdr-h',
+        '--agy-side-l', '--agy-side-t', '--agy-side-r', '--agy-side-b'
+      ].forEach((prop) => {
+        shell.style.removeProperty(prop);
+      });
+    }
+    if (window.electronNative && typeof window.electronNative.setTitleBarOverlay === 'function') {
+      try {
+        window.electronNative.setTitleBarOverlay({ color: '#111114', symbolColor: '#f8fafc' });
+      } catch (e) {}
+    }
+  }
+
   function applyTheme(overrides = {}) {
     const st = normalizeState({ ...getState(), ...overrides });
     persistState(st, overrides);
+
+    if (!st.themeEnabled) {
+      clearThemeLayers();
+      syncTriggerButtonLabels();
+      if (_AGY.mod.studio && typeof _AGY.mod.studio.sync === 'function') {
+        try { _AGY.mod.studio.sync(st); } catch (e) {}
+      }
+      return st;
+    }
 
     const baseMainTheme = THEMES[st.themeName] || THEMES[DEFAULT_THEME_KEY] || {};
     const mainTheme = st.customPalette ? { ...baseMainTheme, ...st.customPalette } : baseMainTheme;
@@ -874,6 +931,7 @@
     `.replace(/\s*\n\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
 
     syncVideoWallpaper(st);
+    hookShellMetrics(true);
     syncTriggerButtonLabels();
     if (_AGY.mod.studio && typeof _AGY.mod.studio.sync === 'function') {
       try { _AGY.mod.studio.sync(st); } catch (e) {}
@@ -889,7 +947,7 @@
   function syncVideoWallpaper(stOverride) {
     const st = stOverride || getState();
     const shell = document.querySelector('.agy-shell');
-    const url = (st.wpEnabled && st.customVideo) ? resolveMediaUrl(st.customVideo) : '';
+    const url = (st.themeEnabled && st.wpEnabled && st.customVideo) ? resolveMediaUrl(st.customVideo) : '';
     let video = document.getElementById('agy-bg-video');
     if (!url || !shell) {
       if (video) video.remove();
@@ -929,6 +987,7 @@
 
   function syncTitleBarOverlay(stOverride) {
     const st = stOverride || getState();
+    if (!st.themeEnabled) return;
     const activeTh = getEffectiveTheme(st);
     if (window.electronNative && typeof window.electronNative.setTitleBarOverlay === 'function') {
       try {
@@ -950,6 +1009,7 @@
   function scheduleTitleBarSync(stOverride) {
     clearTitleBarTimers();
     const st = stOverride || getState();
+    if (!st.themeEnabled) return;
     syncTitleBarOverlay(st);
     [300, 900, 2000, 4000, 7000].forEach((ms) => {
       window.__AGY_TBO_TIMERS__.push(setTimeout(() => syncTitleBarOverlay(), ms));
@@ -1183,6 +1243,7 @@
   }
 
   function syncShellMetrics() {
+    if (!getState().themeEnabled) return;
     const shell = document.querySelector('.agy-shell');
     if (!shell) return;
     const split = shell.querySelector('[data-testid="sidebar-split"]');
@@ -1279,6 +1340,7 @@
   }
 
   function hookShellMetrics(forceSync = false) {
+    if (!getState().themeEnabled) return;
     const shell = document.querySelector('.agy-shell');
     if (!shell) return;
     let needsSync = forceSync;
@@ -1319,6 +1381,7 @@
   function tick(forceShell = false) {
     injectMainSidebarButton();
     injectSettingsModalButton();
+    if (!getState().themeEnabled) return;
     hookSidebarScroll();
     hookShellMetrics(forceShell);
   }

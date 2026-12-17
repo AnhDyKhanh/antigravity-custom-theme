@@ -30,7 +30,7 @@ const SAFE_FILENAME_RE = /^[a-zA-Z0-9._-]{1,120}$/;
 // page script sends is dropped instead of being merged into theme_config.json.
 const CONFIG_STRING_KEYS = new Set(['themeName', 'customWp', 'customVideo']);
 const CONFIG_NUMBER_KEYS = new Set(['dimming', 'glassBlur', 'glassOpacity']);
-const CONFIG_BOOL_KEYS = new Set(['wpEnabled', 'autoPalette']);
+const CONFIG_BOOL_KEYS = new Set(['themeEnabled', 'wpEnabled', 'autoPalette']);
 const MAX_CONFIG_BYTES = 10 * 1024 * 1024;
 const LOOPBACK_ORIGIN_RE = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i;
 
