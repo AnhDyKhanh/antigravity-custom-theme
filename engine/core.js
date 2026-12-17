@@ -3,8 +3,10 @@
   const THEMES = _AGY.THEMES || {};
   const THEME_KEYS = Object.keys(THEMES);
   const DEFAULT_THEME_KEY = THEME_KEYS[0] || 'Default';
+  const MODE_CUSTOM = 'custom';
 
   const STORAGE_THEME_ENABLED = 'agy_theme_enabled_v1';
+  const STORAGE_THEME_MODE = 'agy_theme_mode_v1';
   const STORAGE_THEME = 'agy_theme_v3';
   const STORAGE_DIMMING = 'agy_dimming_v3';
   const STORAGE_WP_ENABLED = 'agy_wp_enabled_v3';
@@ -16,8 +18,8 @@
   const STORAGE_AUTO_PALETTE = 'agy_auto_palette_v5';
 
   const ALL_STORAGE_KEYS = [
-    STORAGE_THEME_ENABLED, STORAGE_THEME, STORAGE_DIMMING, STORAGE_WP_ENABLED,
-    STORAGE_CUSTOM_WP, STORAGE_GLASS_BLUR, STORAGE_GLASS_OPACITY,
+    STORAGE_THEME_ENABLED, STORAGE_THEME_MODE, STORAGE_THEME, STORAGE_DIMMING,
+    STORAGE_WP_ENABLED, STORAGE_CUSTOM_WP, STORAGE_GLASS_BLUR, STORAGE_GLASS_OPACITY,
     STORAGE_CUSTOM_PALETTE, STORAGE_CUSTOM_VIDEO, STORAGE_AUTO_PALETTE
   ];
 
@@ -45,8 +47,8 @@
   ];
 
   const CONFIG_KEYS = [
-    'themeEnabled', 'themeName', 'dimming', 'wpEnabled', 'customWp', 'glassBlur',
-    'glassOpacity', 'customPalette', 'customVideo', 'autoPalette'
+    'themeEnabled', 'themeMode', 'themeName', 'dimming', 'wpEnabled', 'customWp',
+    'glassBlur', 'glassOpacity', 'customPalette', 'customVideo', 'autoPalette'
   ];
 
   function escapeHtml(str) {
@@ -122,10 +124,18 @@
     return DEFAULT_THEME_KEY;
   }
 
+  function resolveThemeMode(mode, themeName, customWp, customVideo) {
+    if (mode === MODE_CUSTOM) return MODE_CUSTOM;
+    if (mode && THEMES[mode]) return mode;
+    if (customWp || customVideo) return MODE_CUSTOM;
+    return resolveThemeKey(themeName, DEFAULT_THEME_KEY);
+  }
+
   function getState() {
     const init = window.__AGY_INITIAL_CONFIG__ || {};
     return normalizeState({
       themeEnabled: readBool(STORAGE_THEME_ENABLED, init.themeEnabled, true),
+      themeMode: localStorage.getItem(STORAGE_THEME_MODE) || init.themeMode,
       themeName: localStorage.getItem(STORAGE_THEME) || init.themeName,
       dimming: localStorage.getItem(STORAGE_DIMMING) ?? init.dimming,
       wpEnabled: readBool(STORAGE_WP_ENABLED, init.wpEnabled, true),
@@ -140,25 +150,32 @@
 
   function normalizeState(raw) {
     const r = (raw && typeof raw === 'object') ? raw : {};
+    // Unknown/removed preset names (e.g. from the v2 build) fall back to the dark preset.
+    const themeName = resolveThemeKey(r.themeName, DEFAULT_THEME_KEY);
+    const customWp = typeof r.customWp === 'string' ? r.customWp : '';
+    const customVideo = typeof r.customVideo === 'string' ? r.customVideo.trim() : '';
+    const themeMode = resolveThemeMode(r.themeMode, themeName, customWp, customVideo);
     return {
       themeEnabled: r.themeEnabled !== undefined ? Boolean(r.themeEnabled) : true,
-      // Unknown/removed preset names (e.g. from the v2 build) fall back to the dark preset.
-      themeName: resolveThemeKey(r.themeName, DEFAULT_THEME_KEY),
+      themeMode,
+      themeName,
       dimming: clampInt(r.dimming, 15, 92, 69),
       wpEnabled: r.wpEnabled !== undefined ? Boolean(r.wpEnabled) : true,
-      customWp: typeof r.customWp === 'string' ? r.customWp : '',
+      customWp,
       glassBlur: clampInt(r.glassBlur, 0, 16, 3),
       glassOpacity: clampInt(r.glassOpacity, 20, 100, 100),
       customPalette: sanitizePalette(r.customPalette),
-      customVideo: typeof r.customVideo === 'string' ? r.customVideo.trim() : '',
+      customVideo,
       autoPalette: Boolean(r.autoPalette)
     };
   }
 
   function getEffectiveTheme(stOverride) {
     const st = stOverride || getState();
-    const base = THEMES[st.themeName] || THEMES[DEFAULT_THEME_KEY] || {};
-    if (st.customPalette) {
+    const isCustom = st.themeMode === MODE_CUSTOM;
+    const presetKey = (!isCustom && THEMES[st.themeMode]) ? st.themeMode : st.themeName;
+    const base = THEMES[presetKey] || THEMES[DEFAULT_THEME_KEY] || {};
+    if (isCustom && st.customPalette) {
       return { ...base, ...st.customPalette };
     }
     return base;
@@ -317,6 +334,7 @@
     window.__AGY_INITIAL_CONFIG__ = { ...st };
     try {
       localStorage.setItem(STORAGE_THEME_ENABLED, String(st.themeEnabled));
+      localStorage.setItem(STORAGE_THEME_MODE, st.themeMode);
       localStorage.setItem(STORAGE_THEME, st.themeName);
       localStorage.setItem(STORAGE_DIMMING, String(st.dimming));
       localStorage.setItem(STORAGE_WP_ENABLED, String(st.wpEnabled));
@@ -347,6 +365,7 @@
     } catch (e) {}
     return applyTheme({
       themeEnabled: true,
+      themeMode: DEFAULT_THEME_KEY,
       themeName: DEFAULT_THEME_KEY,
       dimming: 69,
       wpEnabled: true,
@@ -415,14 +434,14 @@
       return st;
     }
 
-    const baseMainTheme = THEMES[st.themeName] || THEMES[DEFAULT_THEME_KEY] || {};
-    const mainTheme = st.customPalette ? { ...baseMainTheme, ...st.customPalette } : baseMainTheme;
+    const isCustomMode = st.themeMode === MODE_CUSTOM;
+    const mainTheme = getEffectiveTheme(st);
     // Panel "glass" slider: scale surface alpha without touching preset colors.
     const glass = (color) => {
       if (!color || st.glassOpacity >= 100 || /gradient|url\(/i.test(color)) return color;
       return `color-mix(in srgb, ${color} ${st.glassOpacity}%, transparent)`;
     };
-    const wpUrl = st.customWp || mainTheme.wallpaper || '';
+    const wpUrl = isCustomMode ? (st.customWp || mainTheme.wallpaper || '') : '';
 
     const oldLegacy = document.getElementById('antigravity-ho-ly-chibi-theme');
     if (oldLegacy) oldLegacy.remove();
@@ -455,7 +474,7 @@
       bgLayers = mainTheme.pureBg || `radial-gradient(circle at 75% 30%, ${mainTheme.glow || 'rgba(56,189,248,0.2)'} 0%, transparent 60%), linear-gradient(160deg, rgba(${overlayRgb}, 0.96) 0%, #070910 100%)`;
     }
 
-    const wpCss = st.wpEnabled ? `
+    const wpCss = `
       .agy-shell {
         background-image: ${bgLayers} !important;
         background-size: cover !important;
@@ -509,10 +528,6 @@
       body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] [data-split-sash] {
         background: ${mainTheme.borderColor || 'rgba(56, 189, 248, 0.14)'} !important;
         background-image: none !important;
-      }
-    ` : `
-      .agy-shell {
-        background: #111113 !important;
       }
     `;
 
@@ -662,7 +677,7 @@
       }
     ` : '';
 
-    const useUnifiedGlass = Boolean(st.wpEnabled && wpUrl && mainTheme.unifiedGlass);
+    const useUnifiedGlass = Boolean(wpUrl && (isCustomMode || mainTheme.unifiedGlass));
     if (useUnifiedGlass && typeof syncShellMetrics === 'function') {
       syncShellMetrics();
     }
@@ -673,7 +688,7 @@
       syncPrebakedGlass(null);
     }
 
-    const sidePanelCss = st.wpEnabled ? `
+    const sidePanelCss = `
       ${useUnifiedGlass ? `
       .agy-shell[data-agy-side-glass="1"]::before {
         clip-path: polygon(
@@ -709,7 +724,7 @@
         ${isLight ? `color: ${uiInk} !important;` : ''}
         text-shadow: ${isLight ? 'none' : '0 1px 6px rgba(0, 0, 0, 0.85)'};
       }
-    ` : '';
+    `;
 
     const headerCss = mainTheme.headerBg ? `
       ${useUnifiedGlass ? `
@@ -934,7 +949,7 @@
   function syncVideoWallpaper(stOverride) {
     const st = stOverride || getState();
     const shell = document.querySelector('.agy-shell');
-    const url = (st.themeEnabled && st.wpEnabled && st.customVideo) ? resolveMediaUrl(st.customVideo) : '';
+    const url = (st.themeEnabled && st.themeMode === MODE_CUSTOM && st.customVideo) ? resolveMediaUrl(st.customVideo) : '';
     let video = document.getElementById('agy-bg-video');
     if (!url || !shell) {
       if (video) video.remove();
@@ -979,8 +994,8 @@
     if (window.electronNative && typeof window.electronNative.setTitleBarOverlay === 'function') {
       try {
         window.electronNative.setTitleBarOverlay({
-          color: st.wpEnabled ? '#00000000' : '#111114',
-          symbolColor: (st.wpEnabled && activeTh.isLight) ? '#0f172a' : '#f8fafc'
+          color: '#00000000',
+          symbolColor: activeTh.isLight ? '#0f172a' : '#f8fafc'
         });
       } catch (e) {}
     }
@@ -1433,6 +1448,7 @@
   // Expose shared helpers on AGY before boot() so the panel module can use them
   _AGY.THEME_KEYS = THEME_KEYS;
   _AGY.DEFAULT_THEME_KEY = DEFAULT_THEME_KEY;
+  _AGY.MODE_CUSTOM = MODE_CUSTOM;
   _AGY.CONFIG_KEYS = CONFIG_KEYS;
   _AGY.escapeHtml = escapeHtml;
   _AGY.safeCssUrl = safeCssUrl;

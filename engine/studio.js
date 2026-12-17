@@ -1,15 +1,17 @@
 (() => {
   if (typeof AGY !== 'object' || !AGY.mod) return;
 
-  // Slim Vietnamese panel: wallpaper image/video, dim/blur/glass sliders,
-  // auto palette, enable/disable and restore. Opened with Ctrl+Alt+T or the
-  // sidebar/settings buttons injected by core.js.
+  // Slim Vietnamese panel: master toggle, 3-mode segmented selector
+  // (Midnight Obsidian / Porcelain Daylight / Custom), mode-specific controls,
+  // auto palette and restore. Opened with Ctrl+Alt+T or sidebar/settings buttons.
   const DIALOG_ID = 'agy-custom-theme-modal-dialog';
   const STYLE_ID = 'agy-studio-style';
+  const TRASH_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>';
   let statusText = '';
   let statusIsError = false;
 
   const esc = (v) => (typeof AGY.escapeHtml === 'function' ? AGY.escapeHtml(v) : String(v ?? ''));
+  const customModeKey = () => AGY.MODE_CUSTOM || 'custom';
 
   function ensureStyles() {
     let style = document.getElementById(STYLE_ID);
@@ -21,19 +23,54 @@
       root.appendChild(style);
     }
     style.textContent = `
+      @keyframes agyModalScaleIn {
+        from { opacity:0; transform:scale(0.96) translateY(6px); }
+        to { opacity:1; transform:scale(1) translateY(0); }
+      }
+      @keyframes agyBackdropFadeIn {
+        from { opacity:0; }
+        to { opacity:1; }
+      }
       #${DIALOG_ID} { margin:auto; -webkit-app-region:no-drag; border:1px solid rgba(255,255,255,0.16); border-radius:16px; padding:0;
-        width:min(420px, calc(100vw - 32px)); max-height:calc(100vh - 48px); overflow:auto; }
+        width:min(720px, calc(100vw - 32px)); height:min(600px, calc(100vh - 48px)); overflow:hidden; }
+      #${DIALOG_ID}[open] { animation:agyModalScaleIn 200ms cubic-bezier(0.16, 1, 0.3, 1) both; }
       #${DIALOG_ID}::backdrop { background:rgba(0,0,0,0.45); }
-      #${DIALOG_ID} .agy-panel { padding:18px 20px 20px; font-size:13.5px; line-height:1.45; }
+      #${DIALOG_ID}[open]::backdrop { animation:agyBackdropFadeIn 200ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+      @media (prefers-reduced-motion: reduce) {
+        #${DIALOG_ID}[open], #${DIALOG_ID}[open]::backdrop { animation:none; }
+      }
+      #${DIALOG_ID} .agy-panel { padding:20px 24px 22px; font-size:13.5px; line-height:1.45;
+        height:100%; overflow-y:auto; box-sizing:border-box; }
       #${DIALOG_ID} h2 { font-size:16px; margin:0; font-weight:600; }
-      #${DIALOG_ID} .agy-row { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:14px; }
-      #${DIALOG_ID} .agy-row label { flex:1; }
-      #${DIALOG_ID} input[type="range"] { flex:1.4; accent-color:#38bdf8; }
-      #${DIALOG_ID} .agy-val { min-width:42px; text-align:right; font-variant-numeric:tabular-nums; opacity:0.85; }
-      #${DIALOG_ID} .agy-btn { cursor:pointer; border-radius:9px; padding:6px 12px; font-size:13px;
+      #${DIALOG_ID} .agy-row { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-top:14px; flex-wrap:wrap; }
+      #${DIALOG_ID} .agy-row > label { flex:1 1 180px; }
+      #${DIALOG_ID} .agy-slider-row > label { flex:0 0 210px; }
+      #${DIALOG_ID} .agy-row-end { justify-content:flex-end; }
+      #${DIALOG_ID} .agy-group { display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap; }
+      #${DIALOG_ID} .agy-seg { display:inline-flex; align-items:center; gap:4px; padding:3px; border-radius:11px;
+        border:1px solid rgba(127,127,127,0.32); background:rgba(127,127,127,0.08); flex-wrap:wrap; }
+      #${DIALOG_ID} input[type="range"] { flex:1 1 220px; accent-color:#38bdf8; }
+      #${DIALOG_ID} .agy-val { min-width:48px; text-align:right; font-variant-numeric:tabular-nums; opacity:0.85; }
+      #${DIALOG_ID} .agy-btn { cursor:pointer; border-radius:9px; padding:6px 12px; font-size:13px; white-space:nowrap; flex-shrink:0;
         border:1px solid rgba(127,127,127,0.35); background:rgba(127,127,127,0.12); color:inherit; }
       #${DIALOG_ID} .agy-btn:hover { background:rgba(127,127,127,0.22); }
       #${DIALOG_ID} .agy-btn[aria-pressed="true"] { outline:2px solid #38bdf8; outline-offset:1px; }
+      #${DIALOG_ID} .agy-seg .agy-btn { border-color:transparent; background:transparent; border-radius:8px; }
+      #${DIALOG_ID} .agy-seg .agy-btn:hover { background:rgba(127,127,127,0.18); }
+      #${DIALOG_ID} .agy-seg .agy-btn[aria-pressed="true"] {
+        background:rgba(56,189,248,0.22); border-color:rgba(56,189,248,0.7); outline:none; font-weight:600; }
+      #${DIALOG_ID} .agy-trash { display:inline-flex; align-items:center; justify-content:center;
+        width:32px; height:32px; padding:0; border-radius:9px; cursor:pointer; flex-shrink:0;
+        border:1px solid rgba(239,68,68,0.45); background:rgba(239,68,68,0.14); color:#ef4444;
+        transition:background-color 140ms ease, border-color 140ms ease, color 140ms ease; }
+      #${DIALOG_ID} .agy-trash:hover { background:rgba(239,68,68,0.28); border-color:#ef4444; color:#f87171; }
+      #${DIALOG_ID} .agy-preview { display:inline-flex; align-items:center; justify-content:center;
+        width:88px; height:32px; padding:0; border-radius:9px; overflow:hidden; cursor:pointer; flex-shrink:0;
+        border:1px solid rgba(127,127,127,0.45); background:rgba(0,0,0,0.25);
+        transition:border-color 140ms ease, box-shadow 140ms ease; }
+      #${DIALOG_ID} .agy-preview:hover { border-color:#38bdf8; box-shadow:0 0 0 1px rgba(56,189,248,0.5); }
+      #${DIALOG_ID} .agy-preview img, #${DIALOG_ID} .agy-preview video {
+        width:100%; height:100%; object-fit:cover; display:block; pointer-events:none; }
       #${DIALOG_ID} .agy-file { display:none; }
       #${DIALOG_ID} .agy-note { margin-top:6px; font-size:12px; opacity:0.75; overflow:hidden;
         text-overflow:ellipsis; white-space:nowrap; }
@@ -71,13 +108,15 @@
         setStatus('Lấy màu thất bại' + (err && err.message ? `: ${err.message}` : '.'), true);
         return;
       }
+      statusText = `Đã áp màu tự động (${pal.isLight ? 'nền sáng' : 'nền tối'}).`;
+      statusIsError = false;
       AGY.applyTheme({ customPalette: pal });
-      setStatus(`Đã áp màu tự động (${pal.isLight ? 'nền sáng' : 'nền tối'}).`, false);
+      render();
     });
   }
 
   function sliderRow(id, label, min, max, value, unit) {
-    return `<div class="agy-row">
+    return `<div class="agy-row agy-slider-row">
       <label for="${id}">${label}</label>
       <input id="${id}" type="range" min="${min}" max="${max}" step="1" value="${value}">
       <span class="agy-val" id="${id}-val">${value}${unit}</span>
@@ -90,9 +129,87 @@
     const st = AGY.getState();
     const theme = (typeof AGY.getEffectiveTheme === 'function' ? AGY.getEffectiveTheme(st) : {}) || {};
     const keys = AGY.THEME_KEYS || Object.keys(AGY.THEMES || {});
-    const presetBtns = keys.map((name) =>
-      `<button type="button" class="agy-btn agy-preset" data-name="${esc(name)}" aria-pressed="${name === st.themeName}">${esc(name)}</button>`
-    ).join(' ');
+    const modeCustom = customModeKey();
+    const isCustom = st.themeMode === modeCustom;
+
+    dialog.dataset.agyEnabled = String(Boolean(st.themeEnabled));
+    dialog.dataset.agyMode = String(st.themeMode || '');
+
+    let bodyHtml = '';
+    if (st.themeEnabled) {
+      const modeItems = keys
+        .map((name) => ({ mode: name, label: name }))
+        .concat([{ mode: modeCustom, label: 'Ảnh/video tùy chỉnh' }]);
+      const modeBtns = modeItems.map(({ mode, label }) =>
+        `<button type="button" class="agy-btn agy-mode" data-mode="${esc(mode)}" aria-pressed="${mode === st.themeMode}">${esc(label)}</button>`
+      ).join('');
+
+      const videoUrl = (st.customVideo && typeof AGY.resolveMediaUrl === 'function') ? AGY.resolveMediaUrl(st.customVideo) : '';
+      const wpControl = st.customWp
+        ? `<button type="button" class="agy-trash" id="agy-wp-clear" aria-label="Xóa ảnh" title="Xóa ảnh">${TRASH_SVG}</button>
+           <label class="agy-preview" for="agy-wp-upload" title="Đổi ảnh nền"><img src="${esc(st.customWp)}" alt="Ảnh nền đang dùng"></label>`
+        : `<label class="agy-btn" for="agy-wp-upload">Chọn ảnh</label>`;
+      const videoControl = (st.customVideo && videoUrl)
+        ? `<button type="button" class="agy-trash" id="agy-video-clear" aria-label="Xóa video" title="Xóa video">${TRASH_SVG}</button>
+           <label class="agy-preview" for="agy-video-upload" title="Đổi video nền"><video src="${esc(videoUrl)}#t=0.1" muted playsinline preload="metadata" aria-hidden="true"></video></label>`
+        : `<label class="agy-btn" for="agy-video-upload">Chọn video</label>
+           ${st.customVideo ? `<button type="button" class="agy-trash" id="agy-video-clear" aria-label="Xóa video" title="Xóa video">${TRASH_SVG}</button>` : ''}`;
+
+      const modeSection = isCustom ? `
+        <hr class="agy-sep">
+        <div class="agy-row">
+          <label>Ảnh nền</label>
+          <span class="agy-group">
+            ${wpControl}
+            <input class="agy-file" id="agy-wp-upload" type="file" accept="image/*">
+          </span>
+        </div>
+        <div class="agy-row">
+          <label>Video nền</label>
+          <span class="agy-group">
+            ${videoControl}
+            <input class="agy-file" id="agy-video-upload" type="file" accept="video/mp4,video/webm">
+          </span>
+        </div>
+        ${st.customVideo ? `<div class="agy-note" title="${esc(st.customVideo)}">Video đang dùng: ${esc(st.customVideo)}</div>` : ''}
+
+        <hr class="agy-sep">
+        ${sliderRow('agy-dim-slider', 'Độ tối nền', 15, 92, st.dimming, '%')}
+        ${sliderRow('agy-blur-slider', 'Độ mờ kính (blur)', 0, 16, st.glassBlur, 'px')}
+        ${sliderRow('agy-glass-slider', 'Độ đậm panel (glass)', 20, 100, st.glassOpacity, '%')}
+
+        <hr class="agy-sep">
+        <div class="agy-row">
+          <label for="agy-auto-palette">Tự lấy màu từ ảnh</label>
+          <input id="agy-auto-palette" type="checkbox" ${st.autoPalette ? 'checked' : ''}>
+        </div>
+        <div class="agy-row">
+          <span class="agy-group">
+            <button type="button" class="agy-btn" id="agy-palette-now">Lấy màu ngay</button>
+            ${st.customPalette ? '<button type="button" class="agy-btn" id="agy-palette-clear">Bỏ màu tự động</button>' : ''}
+          </span>
+          <button type="button" class="agy-btn" id="agy-reset">Khôi phục mặc định</button>
+        </div>
+      ` : `
+        <hr class="agy-sep">
+        ${sliderRow('agy-glass-slider', 'Độ đậm panel (glass)', 20, 100, st.glassOpacity, '%')}
+
+        <hr class="agy-sep">
+        <div class="agy-row agy-row-end">
+          <button type="button" class="agy-btn" id="agy-reset">Khôi phục mặc định</button>
+        </div>
+      `;
+
+      bodyHtml = `
+        <hr class="agy-sep">
+        <div class="agy-row">
+          <label>Chế độ theme</label>
+          <span class="agy-seg" role="group" aria-label="Chế độ theme">${modeBtns}</span>
+        </div>
+        ${modeSection}
+        <div class="agy-status${statusIsError ? ' agy-err' : ''}">${esc(statusText)}</div>
+      `;
+    }
 
     dialog.innerHTML = `<div class="agy-panel" style="background:${esc(theme.modalBg || '#111827')};color:${esc(theme.uiTextColor || theme.textColor || '#f8fafc')}">
       <div class="agy-row" style="margin-top:0">
@@ -104,50 +221,7 @@
         <label for="agy-theme-enabled">Bật giao diện tùy chỉnh</label>
         <input id="agy-theme-enabled" type="checkbox" ${st.themeEnabled ? 'checked' : ''}>
       </div>
-      <div class="agy-row"><label>Preset</label><span>${presetBtns}</span></div>
-      <div class="agy-row">
-        <label for="agy-wp-toggle">Bật hình nền</label>
-        <input id="agy-wp-toggle" type="checkbox" ${st.wpEnabled ? 'checked' : ''}>
-      </div>
-
-      <hr class="agy-sep">
-      <div class="agy-row">
-        <label>Ảnh nền</label>
-        <span>
-          <label class="agy-btn" for="agy-wp-upload">Chọn ảnh</label>
-          <input class="agy-file" id="agy-wp-upload" type="file" accept="image/*">
-          ${st.customWp ? '<button type="button" class="agy-btn" id="agy-wp-clear">Xóa ảnh</button>' : ''}
-        </span>
-      </div>
-      <div class="agy-row">
-        <label>Video nền</label>
-        <span>
-          <label class="agy-btn" for="agy-video-upload">Chọn video</label>
-          <input class="agy-file" id="agy-video-upload" type="file" accept="video/mp4,video/webm">
-          ${st.customVideo ? '<button type="button" class="agy-btn" id="agy-video-clear">Xóa video</button>' : ''}
-        </span>
-      </div>
-      ${st.customVideo ? `<div class="agy-note" title="${esc(st.customVideo)}">Video đang dùng: ${esc(st.customVideo)}</div>` : ''}
-
-      <hr class="agy-sep">
-      ${sliderRow('agy-dim-slider', 'Độ tối nền', 15, 92, st.dimming, '%')}
-      ${sliderRow('agy-blur-slider', 'Độ mờ kính (blur)', 0, 16, st.glassBlur, 'px')}
-      ${sliderRow('agy-glass-slider', 'Độ đậm panel (glass)', 20, 100, st.glassOpacity, '%')}
-
-      <hr class="agy-sep">
-      <div class="agy-row">
-        <label for="agy-auto-palette">Tự lấy màu từ ảnh</label>
-        <input id="agy-auto-palette" type="checkbox" ${st.autoPalette ? 'checked' : ''}>
-      </div>
-      <div class="agy-row">
-        <span>
-          <button type="button" class="agy-btn" id="agy-palette-now">Lấy màu ngay</button>
-          ${st.customPalette ? '<button type="button" class="agy-btn" id="agy-palette-clear">Bỏ màu tự động</button>' : ''}
-        </span>
-        <button type="button" class="agy-btn" id="agy-reset">Khôi phục mặc định</button>
-      </div>
-
-      <div class="agy-status${statusIsError ? ' agy-err' : ''}">${esc(statusText)}</div>
+      ${bodyHtml}
     </div>`;
     bind(dialog);
   }
@@ -168,31 +242,41 @@
       const el = dialog.querySelector(sel);
       if (el) el.addEventListener(ev, fn);
     };
+    const modeCustom = customModeKey();
 
     on('#agy-panel-close', 'click', close);
-    on('#agy-theme-enabled', 'change', (e) => AGY.applyTheme({ themeEnabled: e.target.checked }));
-    dialog.querySelectorAll('.agy-preset').forEach((btn) => {
+    on('#agy-theme-enabled', 'change', (e) => {
+      AGY.applyTheme({ themeEnabled: e.target.checked });
+      render();
+    });
+    dialog.querySelectorAll('.agy-mode').forEach((btn) => {
       btn.addEventListener('click', () => {
-        AGY.applyTheme({ themeName: btn.dataset.name });
+        const mode = btn.dataset.mode;
+        if (mode === modeCustom) {
+          AGY.applyTheme({ themeMode: modeCustom });
+        } else {
+          AGY.applyTheme({ themeMode: mode, themeName: mode });
+        }
         render();
       });
     });
-    on('#agy-wp-toggle', 'change', (e) => AGY.applyTheme({ wpEnabled: e.target.checked }));
 
     on('#agy-wp-upload', 'change', (e) => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
       AGY.compressWallpaperFile(file, (dataUrl) => {
-        AGY.applyTheme({ customWp: dataUrl, wpEnabled: true });
+        statusText = 'Đã áp ảnh nền.';
+        statusIsError = false;
+        AGY.applyTheme({ customWp: dataUrl, themeMode: modeCustom, wpEnabled: true });
         render();
-        setStatus('Đã áp ảnh nền.', false);
         if (AGY.getState().autoPalette) extractPalette();
       });
     });
     on('#agy-wp-clear', 'click', () => {
+      statusText = 'Đã xóa ảnh nền.';
+      statusIsError = false;
       AGY.applyTheme({ customWp: '' });
       render();
-      setStatus('Đã xóa ảnh nền.', false);
     });
 
     on('#agy-video-upload', 'change', async (e) => {
@@ -203,9 +287,10 @@
         const prev = AGY.getState().customVideo;
         const res = await AGY.uploadMediaFile(file, 'bg');
         if (prev && prev !== res.filename) AGY.deleteMediaFile(prev).catch(() => {});
-        AGY.applyTheme({ customVideo: res.filename, wpEnabled: true });
+        statusText = 'Đã áp video nền.';
+        statusIsError = false;
+        AGY.applyTheme({ customVideo: res.filename, themeMode: modeCustom, wpEnabled: true });
         render();
-        setStatus('Đã áp video nền.', false);
       } catch (err) {
         setStatus(err && err.message ? err.message : 'Tải video thất bại.', true);
       }
@@ -213,9 +298,10 @@
     on('#agy-video-clear', 'click', async () => {
       const prev = AGY.getState().customVideo;
       if (prev) await AGY.deleteMediaFile(prev);
+      statusText = 'Đã xóa video nền.';
+      statusIsError = false;
       AGY.applyTheme({ customVideo: '' });
       render();
-      setStatus('Đã xóa video nền.', false);
     });
 
     bindSlider(dialog, 'agy-dim-slider', '%', (v) => AGY.applyTheme({ dimming: v }));
@@ -228,14 +314,16 @@
     });
     on('#agy-palette-now', 'click', extractPalette);
     on('#agy-palette-clear', 'click', () => {
+      statusText = 'Đã bỏ màu tự động, quay về màu preset.';
+      statusIsError = false;
       AGY.applyTheme({ customPalette: null });
       render();
-      setStatus('Đã bỏ màu tự động, quay về màu preset.', false);
     });
     on('#agy-reset', 'click', () => {
+      statusText = 'Đã khôi phục giao diện mặc định.';
+      statusIsError = false;
       AGY.resetConfig();
       render();
-      setStatus('Đã khôi phục giao diện mặc định.', false);
     });
   }
 
@@ -280,6 +368,11 @@
     const dialog = document.getElementById(DIALOG_ID);
     if (!dialog || !dialog.open) return;
     const st = stOverride || AGY.getState();
+    const enabledStr = String(Boolean(st.themeEnabled));
+    if (dialog.dataset.agyEnabled !== enabledStr || (st.themeEnabled && dialog.dataset.agyMode !== String(st.themeMode || ''))) {
+      render();
+      return;
+    }
     const setVal = (id, value, unit) => {
       const input = dialog.querySelector('#' + id);
       const val = dialog.querySelector('#' + id + '-val');
@@ -291,12 +384,10 @@
     setVal('agy-glass-slider', st.glassOpacity, '%');
     const te = dialog.querySelector('#agy-theme-enabled');
     if (te) te.checked = Boolean(st.themeEnabled);
-    const wp = dialog.querySelector('#agy-wp-toggle');
-    if (wp) wp.checked = Boolean(st.wpEnabled);
     const ap = dialog.querySelector('#agy-auto-palette');
     if (ap) ap.checked = Boolean(st.autoPalette);
-    dialog.querySelectorAll('.agy-preset').forEach((btn) => {
-      btn.setAttribute('aria-pressed', String(btn.dataset.name === st.themeName));
+    dialog.querySelectorAll('.agy-mode').forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.mode === st.themeMode));
     });
   }
 
