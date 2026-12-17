@@ -1,6 +1,6 @@
 # Antigravity Custom Theme (slim)
 
-Đổi ảnh/video nền và màu giao diện cho **Antigravity App (Agent Manager)** trên Windows — bản rút gọn của [giakietdev/antigravity-custom-theme-skill](https://github.com/giakietdev/antigravity-custom-theme-skill) (MIT).
+Đổi ảnh/video nền và màu giao diện cho **Antigravity App (Agent Manager)** trên Windows, bản rút gọn tập trung vào hình nền và màu giao diện.
 
 Giữ lại đúng phần cần dùng:
 
@@ -71,4 +71,4 @@ Lệnh này xóa shortcut khởi động, dừng daemon và gỡ theme khỏi c�
 
 ## License
 
-MIT. Dựa trên [giakietdev/antigravity-custom-theme-skill](https://github.com/giakietdev/antigravity-custom-theme-skill); xem `LICENSE`.
+MIT. Xem `LICENSE`.

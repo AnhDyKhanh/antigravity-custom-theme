@@ -5,7 +5,7 @@ description: Use when the user wants to customize, install, update, or troublesh
 
 # Antigravity Custom Theme (slim)
 
-Fork rút gọn của giakietdev/antigravity-custom-theme-skill (MIT), Windows-first. Phạm vi cố ý nhỏ: hình nền ảnh/video, dim/blur/glass, auto palette, 2 preset, panel tiếng Việt. Không thêm companion, FX hạt/aurora, avatar, font, theme pack hay preset mới nếu user không yêu cầu rõ.
+Theme rút gọn cho Antigravity App, Windows-first. Phạm vi cố ý nhỏ: hình nền ảnh/video, dim/blur/glass, auto palette, 2 preset, panel tiếng Việt. Không thêm companion, FX hạt/aurora, avatar, font, theme pack hay preset mới nếu user không yêu cầu rõ.
 
 ## Repository Layout
 

@@ -1,6 +1,6 @@
 # Antigravity Custom Theme (slim) — Tài liệu kỹ thuật
 
-Bản rút gọn, Windows-first, của giakietdev/antigravity-custom-theme-skill (MIT). Chỉ giữ: hình nền ảnh/video, dim/blur/glass, auto palette, 2 preset, panel tiếng Việt, daemon CDP, doctor, cài/gỡ trên Windows.
+Bản rút gọn, Windows-first. Chỉ giữ: hình nền ảnh/video, dim/blur/glass, auto palette, 2 preset, panel tiếng Việt, daemon CDP, doctor, cài/gỡ trên Windows.
 
 ## Kiến trúc
 
