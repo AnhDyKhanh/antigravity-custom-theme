@@ -12,13 +12,16 @@
   const esc = (v) => (typeof AGY.escapeHtml === 'function' ? AGY.escapeHtml(v) : String(v ?? ''));
 
   function ensureStyles() {
-    if (document.getElementById(STYLE_ID)) return;
-    const root = document.head || document.documentElement;
-    if (!root) return;
-    const style = document.createElement('style');
-    style.id = STYLE_ID;
+    let style = document.getElementById(STYLE_ID);
+    if (!style) {
+      const root = document.head || document.documentElement;
+      if (!root) return;
+      style = document.createElement('style');
+      style.id = STYLE_ID;
+      root.appendChild(style);
+    }
     style.textContent = `
-      #${DIALOG_ID} { border:1px solid rgba(255,255,255,0.16); border-radius:16px; padding:0;
+      #${DIALOG_ID} { margin:auto; -webkit-app-region:no-drag; border:1px solid rgba(255,255,255,0.16); border-radius:16px; padding:0;
         width:min(420px, calc(100vw - 32px)); max-height:calc(100vh - 48px); overflow:auto; }
       #${DIALOG_ID}::backdrop { background:rgba(0,0,0,0.45); }
       #${DIALOG_ID} .agy-panel { padding:18px 20px 20px; font-size:13.5px; line-height:1.45; }
@@ -38,7 +41,6 @@
       #${DIALOG_ID} .agy-status.agy-err { color:#f87171; }
       #${DIALOG_ID} .agy-sep { border:none; border-top:1px solid rgba(127,127,127,0.25); margin:16px 0 2px; }
     `;
-    root.appendChild(style);
   }
 
   function setStatus(text, isError) {

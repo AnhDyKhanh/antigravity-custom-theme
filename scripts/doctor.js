@@ -234,8 +234,13 @@ const DOM_EXPR = `(() => {
     const styleEl = document.getElementById('antigravity-custom-theme-active');
     const scrollers = Array.from(document.querySelectorAll('.overflow-y-auto, [data-main-content-body], [data-side-panel-body]'));
     const liveBlur = scrollers.some((el) => /blur\\(/i.test(getComputedStyle(el).backdropFilter || ''));
+    const lsEnabled = localStorage.getItem('agy_theme_enabled_v1');
+    const stateEnabled = typeof window.__ANTIGRAVITY_GET_THEME_STATE__ === 'function'
+        ? window.__ANTIGRAVITY_GET_THEME_STATE__().themeEnabled
+        : null;
     return {
         themeActive: Boolean(styleEl),
+        themeDisabled: lsEnabled === 'false' || stateEnabled === false,
         activeTheme: localStorage.getItem('agy_theme_v3') || null,
         shellFound: Boolean(shell),
         sidebarTriggerFound: Boolean(document.getElementById('agy-custom-theme-sidebar-btn')),
@@ -267,6 +272,32 @@ async function checkDom(pages) {
     }
     const themed = reports.filter((r) => r.themeActive);
     if (themed.length === 0) {
+        let configDisabled = false;
+        try {
+            if (fs.existsSync(CONFIG_FILE)) {
+                const cfg = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
+                if (cfg && cfg.themeEnabled === false) configDisabled = true;
+            }
+        } catch (_) {}
+        const isDisabled = reports.some((r) => r.themeDisabled) || configDisabled;
+        const injected = reports.filter((r) => r.panelReady || r.restoreReady);
+        if (isDisabled && injected.length > 0) {
+            const primary = injected.find((r) => r.shellFound) || injected[0];
+            const issues = [];
+            if (!primary.shellFound) issues.push('thiếu .agy-shell');
+            if (!primary.sidebarTriggerFound) issues.push('thiếu nút "Đổi giao diện" ở sidebar');
+            if (!primary.mediaApiReady) issues.push('chưa inject media API (khởi động lại daemon)');
+            if (!primary.panelReady) issues.push('thiếu hàm mở panel');
+            if (!primary.restoreReady) issues.push('thiếu hàm khôi phục giao diện gốc');
+            if (issues.length > 0) {
+                return { layer, status: 'WARN',
+                    detail: `Theme đang tắt theo cấu hình, nhưng: ${issues.join('; ')}.`,
+                    fix: 'Build lại payload và khởi động lại daemon để nạp bản mới.' };
+            }
+            return { layer, status: 'PASS',
+                detail: `Theme đang tắt theo cấu hình trên ${injected.length}/${reports.length} cửa sổ; panel và khôi phục sẵn sàng.`,
+                fix: '' };
+        }
         return { layer, status: 'FAIL',
             detail: `0/${reports.length} cửa sổ đã được inject theme.`,
             fix: 'Đảm bảo daemon đang chạy và đã build payload (node scripts/build_payload.mjs), rồi tải lại cửa sổ Antigravity.' };
