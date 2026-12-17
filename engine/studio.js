@@ -4,6 +4,7 @@
   // Slim Vietnamese panel: master toggle, 3-mode segmented selector
   // (Midnight Obsidian / Porcelain Daylight / Custom), mode-specific controls,
   // auto palette and restore. Opened with Ctrl+Alt+T or sidebar/settings buttons.
+  const BACKDROP_ID = 'agy-custom-theme-modal-backdrop';
   const DIALOG_ID = 'agy-custom-theme-modal-dialog';
   const STYLE_ID = 'agy-studio-style';
   const TRASH_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>';
@@ -31,13 +32,15 @@
         from { opacity:0; }
         to { opacity:1; }
       }
-      #${DIALOG_ID} { margin:auto; -webkit-app-region:no-drag; border:1px solid rgba(255,255,255,0.16); border-radius:16px; padding:0;
-        width:min(720px, calc(100vw - 32px)); height:min(600px, calc(100vh - 48px)); overflow:hidden; }
-      #${DIALOG_ID}[open] { animation:agyModalScaleIn 200ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-      #${DIALOG_ID}::backdrop { background:rgba(0,0,0,0.45); }
-      #${DIALOG_ID}[open]::backdrop { animation:agyBackdropFadeIn 200ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+      #${BACKDROP_ID} { position:fixed; inset:0; z-index:6000; display:none;
+        align-items:center; justify-content:center; padding:24px 16px; box-sizing:border-box;
+        background:rgba(0,0,0,0.45); -webkit-app-region:no-drag; }
+      #${BACKDROP_ID}.agy-open { display:flex; animation:agyBackdropFadeIn 200ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+      #${DIALOG_ID} { margin:0; -webkit-app-region:no-drag; border:1px solid rgba(255,255,255,0.16); border-radius:16px; padding:0;
+        width:min(720px, calc(100vw - 32px)); height:min(600px, calc(100vh - 48px)); overflow:hidden; box-sizing:border-box; }
+      #${BACKDROP_ID}.agy-open #${DIALOG_ID} { animation:agyModalScaleIn 200ms cubic-bezier(0.16, 1, 0.3, 1) both; }
       @media (prefers-reduced-motion: reduce) {
-        #${DIALOG_ID}[open], #${DIALOG_ID}[open]::backdrop { animation:none; }
+        #${BACKDROP_ID}.agy-open, #${BACKDROP_ID}.agy-open #${DIALOG_ID} { animation:none; }
       }
       #${DIALOG_ID} .agy-panel { padding:20px 24px 22px; font-size:13.5px; line-height:1.45;
         height:100%; overflow-y:auto; box-sizing:border-box; }
@@ -60,10 +63,13 @@
       #${DIALOG_ID} .agy-seg .agy-btn[aria-pressed="true"] {
         background:rgba(56,189,248,0.22); border-color:rgba(56,189,248,0.7); outline:none; font-weight:600; }
       #${DIALOG_ID} .agy-trash { display:inline-flex; align-items:center; justify-content:center;
-        width:32px; height:32px; padding:0; border-radius:9px; cursor:pointer; flex-shrink:0;
-        border:1px solid rgba(239,68,68,0.45); background:rgba(239,68,68,0.14); color:#ef4444;
-        transition:background-color 140ms ease, border-color 140ms ease, color 140ms ease; }
-      #${DIALOG_ID} .agy-trash:hover { background:rgba(239,68,68,0.28); border-color:#ef4444; color:#f87171; }
+        min-width:32px; min-height:32px; width:32px; height:32px; padding:0; margin:0;
+        border:none; border-radius:0; background:transparent; box-shadow:none; outline:none;
+        cursor:pointer; flex-shrink:0; color:#ef4444;
+        transition:color 140ms ease, transform 140ms ease; }
+      #${DIALOG_ID} .agy-trash:hover { background:transparent; border:none; box-shadow:none;
+        color:#f87171; transform:scale(1.12); }
+      #${DIALOG_ID} .agy-trash:focus-visible { outline:2px solid #ef4444; outline-offset:2px; border-radius:4px; }
       #${DIALOG_ID} .agy-preview { display:inline-flex; align-items:center; justify-content:center;
         width:88px; height:32px; padding:0; border-radius:9px; overflow:hidden; cursor:pointer; flex-shrink:0;
         border:1px solid rgba(127,127,127,0.45); background:rgba(0,0,0,0.25);
@@ -327,38 +333,65 @@
     });
   }
 
+  // Use a fixed overlay instead of <dialog>.showModal(): showModal() marks the
+  // rest of the document modal-inert, causing Chromium to collapse empty
+  // contenteditable inputs (the chat composer) from 40px to 16px on any reflow.
   function ensureDialog() {
     ensureStyles();
+    let backdrop = document.getElementById(BACKDROP_ID);
     let dialog = document.getElementById(DIALOG_ID);
-    if (!dialog) {
-      dialog = document.createElement('dialog');
-      dialog.id = DIALOG_ID;
-      dialog.setAttribute('aria-label', 'Panel giao diện');
-      dialog.addEventListener('click', (e) => {
-        if (e.target === dialog) close();
+    if (!backdrop) {
+      backdrop = document.createElement('div');
+      backdrop.id = BACKDROP_ID;
+      backdrop.addEventListener('click', (e) => {
+        if (e.target === backdrop) close();
       });
-      document.body.appendChild(dialog);
+      document.body.appendChild(backdrop);
+    }
+    if (!dialog) {
+      dialog = document.createElement('div');
+      dialog.id = DIALOG_ID;
+      dialog.setAttribute('role', 'dialog');
+      dialog.setAttribute('aria-modal', 'true');
+      dialog.setAttribute('aria-label', 'Panel giao diện');
+      backdrop.appendChild(dialog);
+    } else if (dialog.parentNode !== backdrop) {
+      backdrop.appendChild(dialog);
     }
     return dialog;
   }
 
+  function isOpen() {
+    const backdrop = document.getElementById(BACKDROP_ID);
+    return Boolean(backdrop && backdrop.classList.contains('agy-open'));
+  }
+
+  function onKeyDown(e) {
+    if (e.key === 'Escape' && isOpen()) {
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    }
+  }
+
   function open() {
-    const dialog = ensureDialog();
+    ensureDialog();
+    const backdrop = document.getElementById(BACKDROP_ID);
     render();
-    if (!dialog.open) {
-      if (typeof dialog.showModal === 'function') dialog.showModal();
-      else dialog.setAttribute('open', '');
+    if (backdrop && !backdrop.classList.contains('agy-open')) {
+      backdrop.classList.add('agy-open');
+      window.addEventListener('keydown', onKeyDown, true);
     }
   }
 
   function close() {
-    const dialog = document.getElementById(DIALOG_ID);
-    if (dialog && dialog.open) dialog.close();
+    const backdrop = document.getElementById(BACKDROP_ID);
+    if (backdrop) backdrop.classList.remove('agy-open');
+    window.removeEventListener('keydown', onKeyDown, true);
   }
 
   function toggle() {
-    const dialog = document.getElementById(DIALOG_ID);
-    if (dialog && dialog.open) close();
+    if (isOpen()) close();
     else open();
   }
 
@@ -366,7 +399,7 @@
   // in-progress slider drag is not interrupted by a full re-render.
   function sync(stOverride) {
     const dialog = document.getElementById(DIALOG_ID);
-    if (!dialog || !dialog.open) return;
+    if (!dialog || !isOpen()) return;
     const st = stOverride || AGY.getState();
     const enabledStr = String(Boolean(st.themeEnabled));
     if (dialog.dataset.agyEnabled !== enabledStr || (st.themeEnabled && dialog.dataset.agyMode !== String(st.themeMode || ''))) {
@@ -393,6 +426,8 @@
 
   function destroy() {
     close();
+    const backdrop = document.getElementById(BACKDROP_ID);
+    if (backdrop) backdrop.remove();
     const dialog = document.getElementById(DIALOG_ID);
     if (dialog) dialog.remove();
     const style = document.getElementById(STYLE_ID);
