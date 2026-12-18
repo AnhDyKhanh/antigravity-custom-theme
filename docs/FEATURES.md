@@ -25,7 +25,7 @@ Thứ tự module trong payload: `palette.js` → `studio.js` → `core.js`. Cá
 - Công tắc tổng "Bật giao diện tùy chỉnh": khi tắt sẽ ẩn toàn bộ tùy chọn phía dưới (chỉ giữ tiêu đề, công tắc tổng và nút đóng); khi bật mới hiển thị các tùy chọn còn lại.
 - Hàng "Chế độ theme" dạng segmented gồm 3 chế độ (`themeMode`): **Midnight Obsidian**, **Porcelain Daylight**, và **Ảnh/video tùy chỉnh** (`custom`). Chuyển chế độ áp theme ngay mà không xóa ảnh/video/palette tùy chỉnh đã lưu.
 - Ở chế độ **Midnight Obsidian** / **Porcelain Daylight**: chỉ hiện slider độ đậm panel (glass) 20–100% và nút "Khôi phục mặc định".
-- Ở chế độ **Ảnh/video tùy chỉnh**: chọn/xóa ảnh nền (nén tối đa 2560px WebP trước khi lưu; khi đã có ảnh hiện ô preview thay nút chọn kèm nút thùng rác đỏ bên trái), chọn/xóa video nền (tải lên `user_media/` qua media server, tối đa 50 MB; có preview khung hình + nút thùng rác đỏ tương tự), slider độ tối nền 15–92%, độ mờ kính (blur) 0–16px, độ đậm panel (glass) 20–100%, "Tự lấy màu từ ảnh" + "Lấy màu ngay" / "Bỏ màu tự động", và "Khôi phục mặc định".
+- Ở chế độ **Ảnh/video tùy chỉnh**: có switch **Kiểu nền** (`bgType`: **Ảnh** | **Video**, mặc định **Ảnh**). Chọn **Ảnh** hiện hàng Ảnh nền (nén tối đa 2560px WebP; có preview + nút icon thùng rác đỏ) và mục "Tự lấy màu từ ảnh" + "Lấy màu ngay"; chọn **Video** hiện hàng Video nền (tải lên `user_media/`, tối đa 50 MB; có preview + nút icon thùng rác đỏ) và ẩn điều khiển tự lấy màu kèm ghi chú. Chuyển đổi Ảnh/Video không xóa file đã lưu. Các slider độ tối nền 15–92%, độ mờ kính (blur) 0–16px, độ đậm panel (glass) 20–100% và nút khôi phục mặc định hiển thị ở cả hai kiểu. Màu nhấn của nút segmented đang chọn, checkbox và slider tự động đồng bộ theo màu chủ đạo (`primary`) của preset hoặc palette trích từ ảnh nền.
 - "Khôi phục mặc định": xóa cấu hình (kể cả khóa của bản cũ), xóa video đã tải, bật lại giao diện và đưa về chế độ preset tối.
 
 Blur là blur "nướng sẵn" trên canvas cho vùng header/sidebar khi có ảnh nền ở chế độ Ảnh/video tùy chỉnh, không dùng `backdrop-filter` trực tiếp trên vùng cuộn để tránh giật.
@@ -35,7 +35,7 @@ Blur là blur "nướng sẵn" trên canvas cho vùng header/sidebar khi có ả
 - Media server chỉ bind `127.0.0.1` cổng ngẫu nhiên, yêu cầu token ngẫu nhiên 48 ký tự hex (so khớp timing-safe), CORS chỉ cho origin loopback.
 - Tên file media phải khớp allowlist ký tự + đuôi file; chặn path traversal và symlink trỏ ra ngoài `user_media/`.
 - Upload giới hạn 50 MB, ghi file tạm rồi rename.
-- Cấu hình từ trang (`agySaveThemeConfig`) chỉ được ghi các khóa hợp lệ (`themeEnabled`, `themeMode`, `themeName`, `dimming`, `wpEnabled`, `customWp`, `glassBlur`, `glassOpacity`, `customPalette`, `customVideo`, `autoPalette`), tối đa 10 MB.
+- Cấu hình từ trang (`agySaveThemeConfig`) chỉ được ghi các khóa hợp lệ (`themeEnabled`, `themeMode`, `bgType`, `themeName`, `dimming`, `wpEnabled`, `customWp`, `glassBlur`, `glassOpacity`, `customPalette`, `customVideo`, `autoPalette`), tối đa 10 MB.
 - Daemon kết nối CDP qua `DevToolsActivePort`, chỉ inject vào page target của Antigravity, tự inject lại khi điều hướng hoặc payload thay đổi. Khi Antigravity chưa mở, daemon theo dõi thư mục chứa `DevToolsActivePort` bằng `fs.watch` để inject ngay khi app mở, kèm quét dự phòng 30 giây; khi app đang mở, quét 2 giây để bắt cửa sổ mới.
 - Không gọi mạng ra ngoài; mọi kết nối đều loopback.
 

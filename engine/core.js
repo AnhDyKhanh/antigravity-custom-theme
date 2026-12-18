@@ -4,9 +4,12 @@
   const THEME_KEYS = Object.keys(THEMES);
   const DEFAULT_THEME_KEY = THEME_KEYS[0] || 'Default';
   const MODE_CUSTOM = 'custom';
+  const BG_TYPE_IMAGE = 'image';
+  const BG_TYPE_VIDEO = 'video';
 
   const STORAGE_THEME_ENABLED = 'agy_theme_enabled_v1';
   const STORAGE_THEME_MODE = 'agy_theme_mode_v1';
+  const STORAGE_BG_TYPE = 'agy_bg_type_v1';
   const STORAGE_THEME = 'agy_theme_v3';
   const STORAGE_DIMMING = 'agy_dimming_v3';
   const STORAGE_WP_ENABLED = 'agy_wp_enabled_v3';
@@ -18,9 +21,10 @@
   const STORAGE_AUTO_PALETTE = 'agy_auto_palette_v5';
 
   const ALL_STORAGE_KEYS = [
-    STORAGE_THEME_ENABLED, STORAGE_THEME_MODE, STORAGE_THEME, STORAGE_DIMMING,
-    STORAGE_WP_ENABLED, STORAGE_CUSTOM_WP, STORAGE_GLASS_BLUR, STORAGE_GLASS_OPACITY,
-    STORAGE_CUSTOM_PALETTE, STORAGE_CUSTOM_VIDEO, STORAGE_AUTO_PALETTE
+    STORAGE_THEME_ENABLED, STORAGE_THEME_MODE, STORAGE_BG_TYPE, STORAGE_THEME,
+    STORAGE_DIMMING, STORAGE_WP_ENABLED, STORAGE_CUSTOM_WP, STORAGE_GLASS_BLUR,
+    STORAGE_GLASS_OPACITY, STORAGE_CUSTOM_PALETTE, STORAGE_CUSTOM_VIDEO,
+    STORAGE_AUTO_PALETTE
   ];
 
   // Keys written by the pre-slim (v2) build; removed on reset so restore is complete.
@@ -47,8 +51,9 @@
   ];
 
   const CONFIG_KEYS = [
-    'themeEnabled', 'themeMode', 'themeName', 'dimming', 'wpEnabled', 'customWp',
-    'glassBlur', 'glassOpacity', 'customPalette', 'customVideo', 'autoPalette'
+    'themeEnabled', 'themeMode', 'bgType', 'themeName', 'dimming', 'wpEnabled',
+    'customWp', 'glassBlur', 'glassOpacity', 'customPalette', 'customVideo',
+    'autoPalette'
   ];
 
   function escapeHtml(str) {
@@ -131,11 +136,18 @@
     return resolveThemeKey(themeName, DEFAULT_THEME_KEY);
   }
 
+  function resolveBgType(bgType, customWp, customVideo) {
+    if (bgType === BG_TYPE_IMAGE || bgType === BG_TYPE_VIDEO) return bgType;
+    if (customVideo && !customWp) return BG_TYPE_VIDEO;
+    return BG_TYPE_IMAGE;
+  }
+
   function getState() {
     const init = window.__AGY_INITIAL_CONFIG__ || {};
     return normalizeState({
       themeEnabled: readBool(STORAGE_THEME_ENABLED, init.themeEnabled, true),
       themeMode: localStorage.getItem(STORAGE_THEME_MODE) || init.themeMode,
+      bgType: localStorage.getItem(STORAGE_BG_TYPE) || init.bgType,
       themeName: localStorage.getItem(STORAGE_THEME) || init.themeName,
       dimming: localStorage.getItem(STORAGE_DIMMING) ?? init.dimming,
       wpEnabled: readBool(STORAGE_WP_ENABLED, init.wpEnabled, true),
@@ -155,9 +167,11 @@
     const customWp = typeof r.customWp === 'string' ? r.customWp : '';
     const customVideo = typeof r.customVideo === 'string' ? r.customVideo.trim() : '';
     const themeMode = resolveThemeMode(r.themeMode, themeName, customWp, customVideo);
+    const bgType = resolveBgType(r.bgType, customWp, customVideo);
     return {
       themeEnabled: r.themeEnabled !== undefined ? Boolean(r.themeEnabled) : true,
       themeMode,
+      bgType,
       themeName,
       dimming: clampInt(r.dimming, 15, 92, 69),
       wpEnabled: r.wpEnabled !== undefined ? Boolean(r.wpEnabled) : true,
@@ -335,6 +349,7 @@
     try {
       localStorage.setItem(STORAGE_THEME_ENABLED, String(st.themeEnabled));
       localStorage.setItem(STORAGE_THEME_MODE, st.themeMode);
+      localStorage.setItem(STORAGE_BG_TYPE, st.bgType);
       localStorage.setItem(STORAGE_THEME, st.themeName);
       localStorage.setItem(STORAGE_DIMMING, String(st.dimming));
       localStorage.setItem(STORAGE_WP_ENABLED, String(st.wpEnabled));
@@ -366,6 +381,7 @@
     return applyTheme({
       themeEnabled: true,
       themeMode: DEFAULT_THEME_KEY,
+      bgType: BG_TYPE_IMAGE,
       themeName: DEFAULT_THEME_KEY,
       dimming: 69,
       wpEnabled: true,
@@ -435,13 +451,14 @@
     }
 
     const isCustomMode = st.themeMode === MODE_CUSTOM;
+    const isImageBg = isCustomMode && st.bgType !== BG_TYPE_VIDEO;
     const mainTheme = getEffectiveTheme(st);
     // Panel "glass" slider: scale surface alpha without touching preset colors.
     const glass = (color) => {
       if (!color || st.glassOpacity >= 100 || /gradient|url\(/i.test(color)) return color;
       return `color-mix(in srgb, ${color} ${st.glassOpacity}%, transparent)`;
     };
-    const wpUrl = isCustomMode ? (st.customWp || mainTheme.wallpaper || '') : '';
+    const wpUrl = isImageBg ? (st.customWp || mainTheme.wallpaper || '') : '';
 
     const oldLegacy = document.getElementById('antigravity-ho-ly-chibi-theme');
     if (oldLegacy) oldLegacy.remove();
@@ -949,7 +966,9 @@
   function syncVideoWallpaper(stOverride) {
     const st = stOverride || getState();
     const shell = document.querySelector('.agy-shell');
-    const url = (st.themeEnabled && st.themeMode === MODE_CUSTOM && st.customVideo) ? resolveMediaUrl(st.customVideo) : '';
+    const url = (st.themeEnabled && st.themeMode === MODE_CUSTOM && st.bgType === BG_TYPE_VIDEO && st.customVideo)
+      ? resolveMediaUrl(st.customVideo)
+      : '';
     let video = document.getElementById('agy-bg-video');
     if (!url || !shell) {
       if (video) video.remove();

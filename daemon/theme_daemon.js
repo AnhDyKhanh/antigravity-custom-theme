@@ -28,7 +28,7 @@ const MAX_UPLOAD_BYTES = 50 * 1024 * 1024; // 50 MB hard cap
 const SAFE_FILENAME_RE = /^[a-zA-Z0-9._-]{1,120}$/;
 // Only these keys may be persisted from the page binding; anything else a
 // page script sends is dropped instead of being merged into theme_config.json.
-const CONFIG_STRING_KEYS = new Set(['themeMode', 'themeName', 'customWp', 'customVideo']);
+const CONFIG_STRING_KEYS = new Set(['themeMode', 'bgType', 'themeName', 'customWp', 'customVideo']);
 const CONFIG_NUMBER_KEYS = new Set(['dimming', 'glassBlur', 'glassOpacity']);
 const CONFIG_BOOL_KEYS = new Set(['themeEnabled', 'wpEnabled', 'autoPalette']);
 const MAX_CONFIG_BYTES = 10 * 1024 * 1024;
